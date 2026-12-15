@@ -1892,8 +1892,9 @@ button,.btn,a,select,input{touch-action:manipulation;}
 <div class="modal-overlay" id="trialEndedOverlay">
   <div class="modal" style="max-width:500px;text-align:center;">
     <div style="font-size:40px;margin-bottom:12px;">🎉</div>
-    <h3 style="font-size:22px;margin-bottom:8px;">Essai gratuit terminé !</h3>
-    <p class="sub" style="margin-bottom:24px;">Tu viens de publier ton premier short avec ScaleVid. Pour continuer à automatiser tes publications, choisis un abonnement.</p>
+    <h3 style="font-size:22px;margin-bottom:8px;" id="trialEndedTitle">Essai gratuit utilisé !</h3>
+    <p class="sub" style="margin-bottom:12px;" id="trialEndedText">Tu viens de publier ton short gratuit avec ScaleVid. Choisis un abonnement pour publier sans limite, ou attends 24 heures pour que ton essai gratuit soit réinitialisé.</p>
+    <p id="trialCountdown" style="margin:0 0 20px;font-family:var(--mono);font-size:13px;color:var(--pink);"></p>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;text-align:left;">
       <!-- Créateur -->
@@ -4127,7 +4128,48 @@ function trialPostsUsed() {
 }
 
 // Affiche la modale de fin d'essai
+const TRIAL_COOLDOWN_MS = 24 * 3600 * 1000;
+
+// Date à laquelle l'essai gratuit est réinitialisé (24 h après la dernière publication d'essai), ou null
+function trialNextAvailableAt() {
+  const user = currentDbUser();
+  const posts = user?.scheduledPosts || [];
+  if (!posts.length) return null;
+  let last = 0;
+  posts.forEach(p => {
+    const created = Number(p.id) ? Number(p.id) - 1 : 0;
+    const when = Date.parse(p.when) || created;
+    // publication = date prévue, bornée entre la création et création + 24 h
+    const ref = created ? Math.min(Math.max(when, created), created + TRIAL_COOLDOWN_MS) : when;
+    if (ref > last) last = ref;
+  });
+  return last ? last + TRIAL_COOLDOWN_MS : null;
+}
+
+function trialRemainingMs() {
+  const next = trialNextAvailableAt();
+  return next ? Math.max(0, next - Date.now()) : 0;
+}
+
+function formatTrialRemaining(ms) {
+  const totalMin = Math.ceil(ms / 60000);
+  const h = Math.floor(totalMin / 60), m = totalMin % 60;
+  return h > 0 ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
+}
+
+let trialCountdownTimer = null;
+function updateTrialCountdown() {
+  const el = document.getElementById('trialCountdown');
+  if (!el) return;
+  const ms = trialRemainingMs();
+  el.textContent = ms > 0 ? `Prochain essai gratuit disponible dans ${formatTrialRemaining(ms)}` : 'Ton essai gratuit est de nouveau disponible !';
+}
+
+// Affiche la modale d'essai (abonnement ou attente de 24 h)
 function showTrialEndedModal() {
+  updateTrialCountdown();
+  clearInterval(trialCountdownTimer);
+  trialCountdownTimer = setInterval(updateTrialCountdown, 30000);
   document.getElementById('trialEndedOverlay').classList.add('open');
 }
 
@@ -4155,8 +4197,15 @@ function checkTrialLimit(action) {
 
   if (action === 'schedule') {
     if (trialPostsUsed() >= 1) {
-      showTrialEndedModal();
-      return false;
+      if (trialRemainingMs() > 0) {
+        showToast(`Essai gratuit utilisé : abonne-toi ou réessaie dans ${formatTrialRemaining(trialRemainingMs())}.`, true);
+        showTrialEndedModal();
+        return false;
+      }
+      // 24 h écoulées : l'essai est réinitialisé, on repart de zéro
+      const u = currentDbUser();
+      if (u) { u.scheduledPosts = []; persistUser(u); renderQueue(); }
+      showToast('Ton essai gratuit est de nouveau disponible !');
     }
   }
 
@@ -4167,6 +4216,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeBtn = document.getElementById('trialEndedClose');
   if (closeBtn) closeBtn.addEventListener('click', () => {
     document.getElementById('trialEndedOverlay').classList.remove('open');
+    clearInterval(trialCountdownTimer);
   });
 });
 
