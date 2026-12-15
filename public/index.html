@@ -2606,7 +2606,7 @@ async function loadDashboard(){
       : `${s.account_count} compte(s) · ${s.total_price}€/mois`;
   } else {
     document.getElementById('subPlan').textContent = 'Essai gratuit';
-    document.getElementById('subDetail').innerHTML = 'Choisissez un plan sur la page tarifs. &nbsp;<button onclick="resetTrial()" style="font-size:11px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:6px;padding:2px 8px;cursor:pointer;">🔄 Réinitialiser l\'essai</button>';
+    document.getElementById('subDetail').innerHTML = 'Choisissez un plan sur la page tarifs.';
   }
   try { renderClips(apiGetClips()); } catch(e){ showToast(e.message, true); }
   renderShortsGrid();
