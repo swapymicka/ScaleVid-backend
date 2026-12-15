@@ -3858,28 +3858,37 @@ async function fetchAiTitle(short) {
 }
 
 // Lance la génération IA en arrière-plan pour un short donné et met à jour les champs
+// Applique la suggestion IA SANS jamais écraser ce que l'utilisateur a déjà écrit lui-même.
+function applyAiToShort(short, result) {
+  // On re-sélectionne les champs : la grille a pu être redessinée pendant l'attente de l'IA.
+  const titleInput = document.querySelector(`[data-title-for="${short.id}"]`);
+  const tagsInput  = document.querySelector(`[data-tags-for="${short.id}"]`);
+  if (!titleInput || !tagsInput) return;
+  titleInput.placeholder = '';
+  if (result?.title    && titleInput.dataset.touched !== '1') titleInput.value = result.title;
+  if (result?.hashtags && tagsInput.dataset.touched  !== '1') tagsInput.value  = result.hashtags;
+  // Recalculer les compteurs (événement programmatique : ne compte pas comme une saisie)
+  titleInput.dispatchEvent(new Event('input'));
+}
+
+// Lance la génération IA en arrière-plan. Le champ titre reste TOUJOURS modifiable.
 async function enrichShortWithAiTitle(short) {
   const titleInput = document.querySelector(`[data-title-for="${short.id}"]`);
   const tagsInput  = document.querySelector(`[data-tags-for="${short.id}"]`);
   if (!titleInput || !tagsInput) return;
 
-  // Indicateur visuel de chargement
-  titleInput.placeholder = '✨ IA en cours d\'analyse…';
-  titleInput.disabled = true;
+  // Déjà analysé (ou en cours) : pas de nouvel appel à chaque redessin de la grille.
+  if (short.aiResult !== undefined) { applyAiToShort(short, short.aiResult); return; }
+  if (short.aiPending) { titleInput.placeholder = '✨ Suggestion IA en cours… (vous pouvez écrire votre titre)'; return; }
+  short.aiPending = true;
 
-  const result = await fetchAiTitle(short);
+  if (titleInput.dataset.touched !== '1') titleInput.placeholder = '✨ Suggestion IA en cours… (vous pouvez écrire votre titre)';
 
-  titleInput.disabled = false;
-  titleInput.placeholder = '';
-  if (result?.title)    titleInput.value = result.title;
-  if (result?.hashtags) tagsInput.value  = result.hashtags;
-  // Recalculer les compteurs après remplissage IA
-  const ctrId = String(short.id);
-  const grid2 = document.getElementById('shortsGrid');
-  if (grid2 && grid2.querySelector(`[data-title-counter="${ctrId}"]`)) {
-    // Déclenche updateCounters via le mécanisme existant
-    titleInput.dispatchEvent(new Event('input'));
-  }
+  // Délai maximum : sur téléphone, l'extraction d'images peut ne jamais aboutir.
+  const result = (await waitMax(fetchAiTitle(short), 25000)) || null;
+  short.aiPending = false;
+  short.aiResult = result;
+  applyAiToShort(short, result);
 }
 
 // ── Génération automatique de titre et hashtags ──────────────────────────────
@@ -4088,6 +4097,17 @@ function renderShortsGrid(){
     </div>`;
   }
 
+  // Conserve ce que l'utilisateur a déjà saisi (titre, hashtags, date, compte) :
+  // un redessin de la grille ne doit jamais effacer son travail.
+  const KEEP_ATTRS = ['data-title-for', 'data-tags-for', 'data-when-for', 'data-account-for'];
+  const KEEP_SEL = 'input[data-title-for],input[data-tags-for],input[data-when-for],select[data-account-for]';
+  const keepAttrOf = (el) => KEEP_ATTRS.find(a => el.hasAttribute(a));
+  const kept = {};
+  grid.querySelectorAll(KEEP_SEL).forEach(el => {
+    const a = keepAttrOf(el);
+    kept[a + '=' + el.getAttribute(a)] = { value: el.value, touched: el.dataset.touched === '1' };
+  });
+
   grid.innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;">
       <div>
@@ -4109,6 +4129,14 @@ function renderShortsGrid(){
           : ttShorts.map((s, i) => makeShortCard(s, i, ttAccounts, 'tiktok')).join('')}
       </div>
     </div>`;
+
+  grid.querySelectorAll(KEEP_SEL).forEach(el => {
+    const a = keepAttrOf(el);
+    const k = kept[a + '=' + el.getAttribute(a)];
+    if (!k) return;
+    el.value = k.value;
+    if (k.touched) el.dataset.touched = '1';
+  });
 
   // Limite combinée titre + hashtags : 100 caractères (YouTube & TikTok Shorts)
   const COMBINED_MAX = 100;
@@ -4188,8 +4216,9 @@ function renderShortsGrid(){
     const id = String(s.id);
     const titleEl = grid.querySelector(`[data-title-for="${id}"]`);
     const tagsEl  = grid.querySelector(`[data-tags-for="${id}"]`);
-    if (titleEl) titleEl.addEventListener('input', () => updateCounters(id));
-    if (tagsEl)  tagsEl.addEventListener('input',  () => updateCounters(id));
+    // e.isTrusted = vraie saisie de l'utilisateur (et non le remplissage automatique de l'IA)
+    if (titleEl) titleEl.addEventListener('input', (e) => { if (e.isTrusted) titleEl.dataset.touched = '1'; updateCounters(id); });
+    if (tagsEl)  tagsEl.addEventListener('input',  (e) => { if (e.isTrusted) tagsEl.dataset.touched  = '1'; updateCounters(id); });
     updateCounters(id);
   });
 
