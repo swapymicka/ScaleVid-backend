@@ -3434,17 +3434,33 @@ async function getFFmpeg(logFn){
   return ffmpegInstance;
 }
 
-function seekVideo(videoEl, t){
+// Se positionne à l'instant t. Ne se bloque JAMAIS : sur téléphone (iOS/Android) l'événement
+// "seeked" n'arrive parfois pas, donc on abandonne après un délai et on renvoie false.
+function seekVideo(videoEl, t, timeoutMs = 2500){
   return new Promise((resolve) => {
-    function onSeeked(){ videoEl.removeEventListener('seeked', onSeeked); resolve(); }
+    let done = false;
+    let timer = null;
+    const finish = (ok) => {
+      if (done) return; done = true;
+      clearTimeout(timer);
+      videoEl.removeEventListener('seeked', onSeeked);
+      resolve(ok);
+    };
+    const onSeeked = () => finish(true);
+    timer = setTimeout(() => finish(false), timeoutMs);
     videoEl.addEventListener('seeked', onSeeked);
     try { videoEl.currentTime = Math.min(t, (videoEl.duration || t) - 0.05); }
-    catch(e){ resolve(); }
+    catch(e){ finish(false); }
   });
 }
 
+const IS_MOBILE_DEVICE = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '');
+
 async function analyzeAudioEnergy(file){
   try {
+    // Décoder l'audio d'un gros fichier sature la mémoire d'un téléphone : on s'en passe.
+    const maxBytes = (IS_MOBILE_DEVICE ? 120 : 400) * 1024 * 1024;
+    if (file.size > maxBytes) { console.warn('Fichier volumineux : analyse audio ignorée.'); return null; }
     const arrayBuf = await file.arrayBuffer();
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
@@ -3476,9 +3492,41 @@ async function analyzeMotion(videoEl, duration){
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const numSamples = Math.max(2, Math.floor(duration));
   const motion = new Array(numSamples).fill(0);
-  let prev = null;
-  for (let i = 0; i < numSamples; i++) {
-    await seekVideo(videoEl, i);
+
+  // Ligne de progression mise à jour en direct (au lieu de rester figé sans info).
+  const logEl = document.getElementById('pipelineLog');
+  const line = document.createElement('div');
+  if (logEl) logEl.appendChild(line);
+  const progress = (txt) => { line.textContent = '… ' + txt; };
+
+  // Échantillonnage adaptatif : on ne regarde pas CHAQUE seconde (trop lent, surtout sur téléphone).
+  const maxSamples = IS_MOBILE_DEVICE ? 80 : 240;
+  const step = Math.max(1, Math.ceil(numSamples / maxSamples));
+
+  try { videoEl.preload = 'auto'; videoEl.muted = true; videoEl.playsInline = true; } catch(e){}
+  // Attendre que le navigateur ait réellement chargé des images (sinon "seeked" ne vient jamais).
+  if (videoEl.readyState < 2) {
+    try { videoEl.load(); } catch(e){}
+    await new Promise((resolve) => {
+      const t = setTimeout(resolve, 6000);
+      videoEl.addEventListener('loadeddata', () => { clearTimeout(t); resolve(); }, { once: true });
+    });
+  }
+
+  let prev = null, failures = 0, aborted = false;
+  const total = Math.ceil(numSamples / step);
+  let done = 0;
+  for (let i = 0; i < numSamples; i += step) {
+    const ok = await seekVideo(videoEl, i);
+    done++;
+    progress(`Analyse du mouvement… ${Math.min(100, Math.round(done / total * 100))}%`);
+    if (!ok) {
+      failures++;
+      // Le navigateur ne répond plus aux positionnements : on arrête proprement (l'audio suffira).
+      if (failures >= 4 && !prev) { aborted = true; break; }
+      if (failures >= 8) { aborted = true; break; }
+      continue;
+    }
     try { ctx.drawImage(videoEl, 0, 0, w, h); } catch(e) { continue; }
     const frame = ctx.getImageData(0, 0, w, h).data;
     if (prev) {
@@ -3486,10 +3534,15 @@ async function analyzeMotion(videoEl, duration){
       for (let p = 0; p < frame.length; p += 4) {
         diff += Math.abs(frame[p] - prev[p]) + Math.abs(frame[p+1] - prev[p+1]) + Math.abs(frame[p+2] - prev[p+2]);
       }
-      motion[i] = diff / (w * h * 3);
+      const val = diff / (w * h * 3) / step;
+      for (let k = 0; k < step && i + k < numSamples; k++) motion[i + k] = val;
     }
     prev = frame;
   }
+  progress(aborted
+    ? 'Mouvement non mesurable sur cet appareil : analyse basée sur l\'audio.'
+    : 'Analyse du mouvement… 100%');
+  try { videoEl.currentTime = 0; } catch(e){}
   return motion;
 }
 
@@ -3676,6 +3729,11 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
         setLog(`${windows.length} moment(s) détecté(s).`, true);
       }
 
+      // Sur téléphone, le moteur vidéo charge tout le fichier en mémoire : au-delà, l'onglet plante.
+      const mobileLimitMB = 250;
+      if (IS_MOBILE_DEVICE && uploadedFile.size > mobileLimitMB * 1024 * 1024) {
+        throw new Error(`Cette vidéo (${Math.round(uploadedFile.size / 1048576)} Mo) est trop lourde pour être découpée depuis un téléphone (max ${mobileLimitMB} Mo). Utilisez un ordinateur ou une vidéo plus légère.`);
+      }
       const ffmpeg = await getFFmpeg(msg => setLog(msg));
       setLog('Moteur vidéo prêt.', true);
       const { fetchFile } = window.FFmpeg;
