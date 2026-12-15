@@ -6,3 +6,13 @@ storage/uploads/
 *.log
 prisma/dev.db
 prisma/dev.db-journal
+.DS_Store
+
+# Documents personnels, captures et médias : ne jamais versionner
+*.pdf
+*.mov
+IMG_*.jpg
+IMG_*.jpeg
+IMG_*.png
+*.zip
+*.env.*
