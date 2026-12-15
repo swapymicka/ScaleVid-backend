@@ -39,6 +39,10 @@ module.exports = {
     user: process.env.GMAIL_USER,
     appPassword: process.env.GMAIL_APP_PASSWORD,
     fromName: process.env.EMAIL_FROM_NAME || 'ScaleVid',
+    // Envoi par API HTTPS (Resend) — Railway bloque le SMTP sortant (Gmail → "Connection timeout").
+    resendKey: process.env.RESEND_API_KEY,
+    from: process.env.EMAIL_FROM || 'ScaleVid <bonjour@scalevid.fr>',
+    replyTo: process.env.EMAIL_REPLY_TO || 'scalevid.app@gmail.com',
   },
 
   stripe: {

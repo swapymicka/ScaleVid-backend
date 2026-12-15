@@ -848,6 +848,383 @@ footer{
 @media (prefers-reduced-motion: reduce){
   *{animation:none !important;transition:none !important;}
 }
+/* =====================================================================
+   POLISH LAYER v2 — finition visuelle uniquement.
+   Même palette (rose / ambre / violet sur fond sombre), même structure,
+   aucune fonctionnalité ajoutée ou retirée.
+   Pour revenir à l'ancien rendu : supprimer ce bloc, ou restaurer
+   design-backup-v1/ (copie des deux pages avant la refonte).
+   ===================================================================== */
+
+:root{
+  --line-hi: rgba(255,255,255,.09);
+  --shadow-card: inset 0 1px 0 rgba(255,255,255,.05), 0 22px 50px -30px rgba(0,0,0,.8);
+  --shadow-lift: inset 0 1px 0 rgba(255,255,255,.07), 0 34px 70px -28px rgba(0,0,0,.85);
+  --radius:18px;
+  color-scheme:dark;
+}
+
+/* ---- Base : lissage, sélection, barres de défilement ---- */
+html{scrollbar-color:#2a3342 transparent;scrollbar-width:thin;}
+body{
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+  background:
+    radial-gradient(1000px 520px at 10% -10%, rgba(255,59,92,.17), transparent 60%),
+    radial-gradient(900px 500px at 92% -4%, rgba(139,124,255,.14), transparent 60%),
+    radial-gradient(900px 520px at 50% 108%, rgba(255,194,71,.05), transparent 60%),
+    var(--bg);
+}
+body::before{opacity:.028;}
+::selection{background:rgba(255,59,92,.35);color:#fff;}
+:focus-visible{outline:2px solid rgba(255,59,92,.85);outline-offset:3px;border-radius:8px;}
+
+/* ---- Typographie ---- */
+h1,h2,h3{letter-spacing:-.022em;text-wrap:balance;}
+p{text-wrap:pretty;}
+.hero h1{letter-spacing:-.035em;line-height:1.02;}
+.section__head h2{letter-spacing:-.03em;}
+.section__head p{line-height:1.65;}
+.eyebrow{letter-spacing:.14em;}
+
+/* ---- Boutons ---- */
+.btn{border-radius:12px;letter-spacing:.005em;}
+.btn-primary{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 1px rgba(255,59,92,.3), 0 14px 34px -14px rgba(255,59,92,.6);
+}
+.btn-primary:hover{
+  filter:saturate(1.08) brightness(1.04);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 1px rgba(255,59,92,.4), 0 22px 46px -14px rgba(255,59,92,.7);
+}
+.btn-ghost{background:rgba(255,255,255,.04);border-color:var(--line-hi);}
+.btn-ghost:hover{background:rgba(255,255,255,.07);border-color:rgba(255,59,92,.6);}
+
+/* ---- Barre de progression de scroll ---- */
+#scrub{background:transparent;}
+#scrub-fill{box-shadow:0 0 12px rgba(255,59,92,.6);}
+#scrub-time{backdrop-filter:blur(8px);border-color:var(--line-hi);}
+
+/* ---- Navigation ---- */
+header{
+  background:rgba(7,9,13,.72);
+  backdrop-filter:blur(18px) saturate(160%);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);
+  border-bottom:1px solid var(--line-hi);
+  box-shadow:0 12px 30px -22px rgba(0,0,0,.7);
+}
+.nav__logo .logo-mark{border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.4), var(--glow-pink);}
+.nav__links a{position:relative;transition:color .2s;}
+.nav__links a::after{
+  content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;border-radius:2px;
+  background:var(--grad-brand);transform:scaleX(0);transform-origin:left;
+  transition:transform .3s var(--ease);
+}
+.nav__links a:hover::after{transform:scaleX(1);}
+
+/* ---- Hero ---- */
+.hero{padding:104px 0 72px;}
+.hero p.sub{font-size:18px;line-height:1.6;color:#9AA1AF;}
+.hero__meta .stat{
+  background:linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.02));
+  border-color:var(--line-hi);border-radius:14px;padding:12px 18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.hero__visual::before{background:radial-gradient(closest-side, rgba(255,59,92,.24), transparent 70%);}
+.demo-video{
+  border-radius:22px;border:1px solid var(--line-hi);
+  box-shadow:0 0 0 1px rgba(255,59,92,.18), 0 40px 80px -30px rgba(255,59,92,.4), 0 24px 60px -30px rgba(0,0,0,.8);
+}
+.demo-video__badge{border-color:var(--line-hi);backdrop-filter:blur(10px);}
+
+/* ---- Cartes : même langage visuel partout ---- */
+.timeline-card,.testi__card,.feat__card,.price__card,.compare,.faq__item{
+  background:
+    linear-gradient(165deg, rgba(255,255,255,.045) 0%, rgba(255,255,255,.012) 40%, transparent 100%),
+    linear-gradient(160deg, var(--surface), var(--surface-2));
+  border:1px solid var(--line-hi);
+  box-shadow:var(--shadow-card);
+}
+
+/* Preuve sociale */
+.proof{background:rgba(255,255,255,.012);border-color:var(--line-soft);}
+.proof__row{font-size:17px;opacity:.75;}
+
+/* Sections */
+section{padding:96px 0;}
+.section__head{margin-bottom:56px;}
+
+/* Témoignages */
+.testi__card{padding:28px;transition:transform .3s var(--ease), border-color .3s, box-shadow .3s;}
+.testi__card:hover{transform:translateY(-4px);border-color:rgba(255,59,92,.4);box-shadow:var(--shadow-lift);}
+.testi__card p{line-height:1.65;}
+.avatar{box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px -6px rgba(0,0,0,.6);}
+
+/* Étapes */
+.step{padding:34px 0;}
+.step__time{
+  align-self:start;width:max-content;height:fit-content;
+  background:var(--amber-dim);border:1px solid rgba(255,194,71,.25);
+  border-radius:20px;padding:5px 14px;font-size:12px;letter-spacing:.04em;
+}
+.step h3{letter-spacing:-.02em;}
+.step p{line-height:1.65;}
+
+/* Fonctionnalités */
+.feat__card{padding:28px;border-radius:var(--radius);transition:border-color .3s, transform .3s var(--ease), box-shadow .3s;}
+.feat__card:hover{
+  border-color:rgba(255,59,92,.5);transform:translateY(-5px);
+  box-shadow:var(--shadow-lift), 0 0 0 1px rgba(255,59,92,.15), 0 30px 60px -30px rgba(255,59,92,.35);
+}
+.feat__card.is-amber:hover{
+  border-color:rgba(255,194,71,.5);
+  box-shadow:var(--shadow-lift), 0 0 0 1px rgba(255,194,71,.15), 0 30px 60px -30px rgba(255,194,71,.28);
+}
+.feat__icon{width:46px;height:46px;border-radius:13px;box-shadow:inset 0 0 0 1px rgba(255,59,92,.25);}
+.feat__card.is-amber .feat__icon{box-shadow:inset 0 0 0 1px rgba(255,194,71,.28);}
+.feat__card h3{letter-spacing:-.02em;}
+.feat__card p{line-height:1.6;}
+
+/* Tarifs */
+.toggle{
+  padding:5px;background:rgba(255,255,255,.03);border-color:var(--line-hi);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+}
+.toggle button{transition:background .25s, color .25s;}
+.toggle button.active{box-shadow:0 6px 16px -6px rgba(0,0,0,.6);}
+.price__card{border-radius:22px;padding:34px;transition:transform .3s var(--ease), box-shadow .3s, border-color .3s;}
+.price__card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift);}
+.price__card.is-pro{
+  background:
+    radial-gradient(520px 240px at 50% -12%, rgba(255,59,92,.17), transparent 70%),
+    linear-gradient(160deg, var(--surface), #1c1018);
+  border-color:transparent;
+  box-shadow:var(--glow-pink);
+}
+.price__card.is-pro:hover{box-shadow:var(--glow-pink), 0 40px 80px -30px rgba(255,59,92,.4);}
+.price__card.is-pro::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:var(--grad-brand);opacity:.75;
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.price__card.is-pro::before{box-shadow:0 8px 20px -8px rgba(255,59,92,.6);}
+.price__plan{letter-spacing:-.02em;}
+.price__amount .num{font-size:46px;letter-spacing:-.035em;font-variant-numeric:tabular-nums;}
+.price__tag{background:rgba(255,255,255,.04);border-color:var(--line-hi);}
+.price__features{gap:12px;}
+.price__features li::before{
+  flex:none;width:19px;height:19px;border-radius:50%;margin-top:1px;
+  background:var(--amber-dim);display:inline-flex;align-items:center;justify-content:center;font-size:10px;
+}
+.stepper{background:rgba(255,255,255,.03);border-color:var(--line-hi);border-radius:14px;}
+.stepper button{transition:border-color .2s, background .2s;}
+.stepper button:hover{background:var(--pink-dim);}
+
+/* Comparatif */
+.compare{border-radius:var(--radius);}
+.compare__row:nth-child(even):not(.compare__row--head){background:rgba(255,255,255,.015);}
+.compare__row--head{background:rgba(255,255,255,.03);}
+
+/* FAQ */
+.faq{gap:14px;}
+.faq__item{border-radius:16px;transition:border-color .3s;}
+.faq__item:hover{border-color:rgba(255,59,92,.28);}
+.faq__q{padding:20px 24px;}
+.faq__a p{padding:0 24px 20px;line-height:1.65;}
+.faq__chev{background:rgba(255,59,92,.1);border-radius:8px;}
+
+/* Citation fondateur */
+.quote{
+  background:
+    radial-gradient(620px 240px at 0% 0%, rgba(255,59,92,.11), transparent 70%),
+    linear-gradient(160deg, var(--surface), var(--surface-2));
+  border-color:var(--line-hi);border-radius:26px;box-shadow:var(--shadow-card);
+}
+.quote__mark{
+  font-size:76px;background:var(--grad-brand);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.quote p{line-height:1.55;}
+
+/* Appel à l'action final + pied de page */
+.final{background:radial-gradient(640px 280px at 50% 100%, rgba(255,59,92,.12), transparent 70%);}
+.foot__links a,.foot__legal a{transition:color .2s;}
+footer{background:radial-gradient(760px 340px at 50% 0%, rgba(255,59,92,.09), transparent 70%);}
+
+/* ---- Fenêtres modales ---- */
+.modal-overlay{background:rgba(5,7,10,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+.modal{
+  background:linear-gradient(165deg, var(--surface-2), var(--surface));
+  border-color:var(--line-hi);border-radius:24px;padding:36px;
+  box-shadow:0 40px 100px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,59,92,.08);
+}
+.modal-overlay.open .modal{animation:modal-in .35s var(--ease);}
+@keyframes modal-in{from{opacity:0;transform:translateY(14px) scale(.98);}to{opacity:1;transform:none;}}
+.modal__close{
+  width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  transition:background .2s, color .2s;
+}
+.modal__close:hover{background:var(--glass);}
+.field input{
+  background:rgba(255,255,255,.03);border-radius:11px;padding:12px 15px;
+  transition:border-color .2s, box-shadow .2s, background .2s;
+}
+.field input:focus{border-color:var(--pink);box-shadow:0 0 0 4px rgba(255,59,92,.14);background:rgba(255,255,255,.045);}
+
+/* ---- Cookies et notifications ---- */
+.cookie-banner{
+  background:rgba(17,21,28,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-color:var(--line-hi);border-radius:20px;box-shadow:0 30px 80px -20px rgba(0,0,0,.8);
+}
+.app-toast{
+  background:rgba(17,21,28,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-color:var(--line-hi);border-radius:12px;
+}
+
+/* ---- Tableau de bord ---- */
+.dash-header{background:rgba(7,9,13,.6);backdrop-filter:blur(14px);border-bottom-color:var(--line-hi);}
+.dash-head h1{font-size:34px;letter-spacing:-.03em;}
+.dash-kpis{
+  background:linear-gradient(165deg, var(--surface), var(--surface-2));
+  border-color:var(--line-hi);border-radius:20px;box-shadow:var(--shadow-card);
+}
+.dash-kpi{transition:background .2s;}
+.kpi-val{font-size:32px;letter-spacing:-.02em;}
+.dash-step{padding:52px 0;}
+.dash-step__badge{border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 10px 28px -8px rgba(255,59,92,.5);}
+.dash-step__meta h2{font-size:26px;letter-spacing:-.02em;}
+.dash-step__meta p{line-height:1.65;}
+
+.dash-card,.account-card,.connect-platform-card,.real-account-card,.clip-card,.short-card,.upload-zone,.dash-table{
+  background:linear-gradient(165deg, var(--surface), var(--surface-2));
+  border-color:var(--line-hi);box-shadow:var(--shadow-card);
+}
+.dash-card,.account-card,.connect-platform-card,.short-card,.clip-card{border-radius:18px;}
+.dash-card--link,.account-card,.clip-card,.short-card{transition:border-color .25s, transform .25s var(--ease), box-shadow .25s;}
+.dash-card--link:hover,.clip-card:hover,.short-card:hover{
+  border-color:rgba(255,59,92,.5);transform:translateY(-2px);box-shadow:var(--shadow-lift);
+}
+.upload-zone{border-radius:18px;transition:border-color .25s, background .25s;}
+.upload-zone:hover{border-color:rgba(255,59,92,.5);}
+.cpcard__search input{color:var(--text);border-radius:11px;padding:10px 14px;}
+.cpcard__search input:focus{box-shadow:0 0 0 3px rgba(255,59,92,.12);}
+.yt-result-item{border-radius:11px;transition:border-color .2s, background .2s;}
+.yt-result-item:hover{background:rgba(255,255,255,.03);}
+
+.dash-table{border-collapse:separate;border-spacing:0;border-radius:16px;overflow:hidden;}
+.dash-table thead th{background:rgba(255,255,255,.03);}
+.dash-table tbody tr{transition:background .2s;}
+.dash-table tbody tr:hover td{background:rgba(255,255,255,.025);}
+.badge{background:rgba(255,255,255,.03);}
+.badge.published{background:rgba(124,255,160,.08);}
+.platform-pill{border:1px solid transparent;}
+
+.upload-options select,.schedule-row select,.schedule-row input[type="datetime-local"]{
+  border-radius:10px;transition:border-color .2s, box-shadow .2s;
+}
+.upload-options select:focus,.schedule-row select:focus,.schedule-row input[type="datetime-local"]:focus{
+  outline:none;border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,59,92,.12);
+}
+.progress-bar{height:8px;border-radius:8px;}
+.progress-bar i{border-radius:8px;box-shadow:0 0 14px rgba(255,59,92,.5);}
+.clip-card__tip,.advice-list .tip{border-radius:10px;}
+.demo-banner,.info-banner{border-radius:12px;}
+.sc-scheduled-ok{border-radius:10px;}
+
+/* ---- Mobile ---- */
+@media (max-width:720px){
+  section{padding:64px 0;}
+  .hero{padding:64px 0 40px;}
+  .section__head{margin-bottom:36px;}
+  .price__card{padding:26px;}
+  .price__amount .num{font-size:40px;}
+  .quote{padding:30px;}
+  .modal{padding:28px;}
+  .dash-head h1{font-size:28px;}
+}
+/* =====================================================================
+   PATCH v3 — profil, réglages des shorts, optimisation téléphone
+   ===================================================================== */
+.modal--profile{max-width:460px;max-height:92vh;overflow-y:auto;}
+.modal__ok{
+  background:rgba(124,255,160,.1);border:1px solid rgba(124,255,160,.35);color:#9dffb8;
+  border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:16px;display:none;
+}
+.modal__ok.show{display:block;}
+.modal__sep{height:1px;background:var(--line-soft);margin:22px 0;}
+.modal__h4{font-family:var(--display);font-size:16px;margin-bottom:14px;}
+.field input:disabled{opacity:.6;cursor:not-allowed;}
+
+.upload-options input[type="number"]{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:10px;color:var(--text);
+  padding:9px 12px;font-family:var(--body);font-size:14px;width:130px;
+  transition:border-color .2s, box-shadow .2s;
+}
+.upload-options input[type="number"]:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,59,92,.12);}
+.upload-options__hint{flex-basis:100%;font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.5;}
+
+html{-webkit-tap-highlight-color:transparent;}
+button,.btn,a,select,input{touch-action:manipulation;}
+#page-dashboard{min-height:100vh;min-height:100dvh;}
+
+@media (max-width:860px){
+  /* Le bouton "Tableau de bord" / "Profil" était masqué sur téléphone */
+  .nav__cta .nav__user .btn-ghost{display:inline-flex;}
+  .nav__user{gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+  .nav__user .name{display:none;}
+  .nav__user .btn{padding:9px 12px;font-size:13px;min-height:40px;}
+}
+@media (max-width:720px){
+  /* 16px minimum : évite le zoom automatique d'iOS quand on touche un champ */
+  input,select,textarea{font-size:16px !important;}
+  .btn{min-height:44px;}
+  .container{padding:0 18px;}
+  .nav{padding:12px 18px;}
+
+  .dash-nav{gap:10px;flex-wrap:wrap;}
+  .dash-userbox{gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+  .dash-userbox #userName{display:none;}
+  .dash-userbox .btn{padding:9px 12px;font-size:13px;min-height:40px;}
+  .dash-main{padding:30px 0 60px;}
+  .dash-step{padding:34px 0;}
+  .dash-step__head{gap:14px;}
+  .dash-step__badge{width:44px;height:44px;border-radius:13px;}
+  .dash-step__meta h2{font-size:21px;}
+  .dash-kpi{padding:16px 18px;}
+  .dash-kpi:not(:last-child){border-right:none;border-bottom:1px solid var(--line);}
+
+  .upload-zone{padding:18px;}
+  .upload-row{flex-direction:column;align-items:stretch;}
+  .upload-row input[type="file"]{width:100%;}
+  .upload-row .btn{width:100%;}
+  .upload-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .upload-options input[type="number"]{width:100%;}
+  .upload-preview video{width:100%;}
+  .shorts-grid{grid-template-columns:1fr;}
+  .connect-platforms{gap:14px;}
+  .cpcard__search{flex-wrap:wrap;}
+  .dash-table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap;}
+
+  .hero__ctas .btn{width:100%;}
+  .hero__meta{gap:10px;}
+  .price__top{flex-wrap:wrap;gap:8px;}
+  .toggle{max-width:100%;}
+  .toggle button{padding:9px 14px;}
+
+  .modal-overlay{align-items:flex-start;overflow-y:auto;padding:12px;}
+  .modal{margin:auto;}
+  .modal--legal,.modal--profile{max-height:none;}
+  .cookie-banner{left:10px;right:10px;bottom:10px;padding:16px;gap:14px;}
+  .cookie-banner__actions{width:100%;}
+  .cookie-banner__actions .btn{flex:1;}
+  #toast-stack{left:12px;right:12px;top:64px;}
+  .app-toast{max-width:none;}
+}
+@media (max-width:380px){
+  .upload-options{grid-template-columns:1fr;}
+  .nav__user .btn{padding:8px 10px;font-size:12px;}
+}
 </style>
 </head>
 <body>
@@ -1272,6 +1649,7 @@ footer{
       <div class="nav__logo" id="dashLogo"><span class="logo-mark">S</span>SCALEVID</div>
       <div class="dash-userbox">
         <span id="userName">…</span>
+        <button class="btn btn-ghost" id="profileBtn">Profil</button>
         <button class="btn btn-ghost" id="backToSite">Retour au site</button>
         <button class="btn btn-primary" id="logoutBtn">Déconnexion</button>
       </div>
@@ -1360,23 +1738,12 @@ footer{
             </div>
             <div class="upload-options" id="longVideoOptions">
               <label>Nombre de shorts
-                <select id="shortsCount">
-                  <option value="1">1</option>
-                  <option value="3">3</option>
-                  <option value="4" selected>4</option>
-                  <option value="5">5</option>
-                  <option value="6">6</option>
-                </select>
+                <input type="number" id="shortsCount" value="4" min="1" max="20" step="1" inputmode="numeric">
               </label>
-              <label>Durée cible par short
-                <select id="shortsLen">
-                  <option value="10">~10s</option>
-                  <option value="20">~20s</option>
-                  <option value="30" selected>~30s</option>
-                  <option value="45">~45s</option>
-                  <option value="60">~60s</option>
-                </select>
+              <label>Durée par short (secondes)
+                <input type="number" id="shortsLen" value="30" min="5" max="180" step="1" inputmode="numeric">
               </label>
+              <div class="upload-options__hint" id="shortsHint">Choisissez librement le nombre de shorts (1 à 20) et leur durée (5 à 180 s).</div>
             </div>
             <div class="upload-preview" id="uploadPreview" style="display:none;"></div>
             <div class="pipeline-log" id="pipelineLog"></div>
@@ -1447,7 +1814,36 @@ footer{
       <div class="modal__switch">Déjà un compte ? <button id="goLogin">Se connecter</button></div>
     </div>
 
-    <div class="modal__note">Votre compte est créé localement. Le paiement est sécurisé via Stripe — vous serez redirigé après inscription.</div>
+    <div class="modal__note">Votre compte est enregistré de façon sécurisée. Le paiement est géré par Stripe.</div>
+  </div>
+</div>
+
+<!-- ============ MODALE PROFIL / PARAMÈTRES ============ -->
+<div class="modal-overlay" id="profileOverlay">
+  <div class="modal modal--profile">
+    <button class="modal__close" id="profileClose" aria-label="Fermer">×</button>
+    <h3>Mon profil</h3>
+    <p class="sub" id="profilePlanLine">—</p>
+    <div class="modal__error" id="profileError"></div>
+    <div class="modal__ok" id="profileOk"></div>
+
+    <form id="profileForm">
+      <div class="field"><label>Nom</label><input type="text" name="name" required maxlength="80" autocomplete="name"></div>
+      <div class="field"><label>Email</label><input type="email" name="email" disabled autocomplete="email"></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;" id="profileSave">Enregistrer</button>
+    </form>
+
+    <div class="modal__sep"></div>
+    <h4 class="modal__h4">Changer le mot de passe</h4>
+    <form id="passwordForm">
+      <div class="field"><label>Mot de passe actuel</label><input type="password" name="current" required autocomplete="current-password"></div>
+      <div class="field"><label>Nouveau mot de passe</label><input type="password" name="next" required minlength="6" autocomplete="new-password"></div>
+      <div class="field"><label>Confirmer le nouveau mot de passe</label><input type="password" name="confirm" required minlength="6" autocomplete="new-password"></div>
+      <button type="submit" class="btn btn-ghost" style="width:100%;" id="passwordSave">Modifier le mot de passe</button>
+    </form>
+
+    <div class="modal__sep"></div>
+    <button class="btn btn-ghost" style="width:100%;" id="profileLogout">Se déconnecter</button>
   </div>
 </div>
 
@@ -1793,6 +2189,70 @@ let backendToken = localStorage.getItem('sv_backend_token') || null;
 // Cache des comptes OAuth réels, mis à jour par renderRealAccounts()
 let cachedRealAccounts = [];
 
+// ── Isolation des sessions : le jeton backend doit TOUJOURS correspondre au compte affiché ──
+function clearBackendLocal(){
+  backendToken = null;
+  cachedRealAccounts = [];
+  try { localStorage.removeItem('sv_backend_token'); sessionStorage.removeItem('sv_tmp_pw'); } catch(e){}
+}
+function resetBackendAuth(){
+  clearBackendLocal();
+  try { fetch(BACKEND + '/auth/logout', { method: 'POST', credentials: 'include' }).catch(()=>{}); } catch(e){}
+}
+// Vérifie auprès du serveur à QUI appartient le jeton (ou le cookie). S'il ne correspond pas
+// au compte connecté sur le site, on le détruit : plus aucune fuite de comptes entre utilisateurs.
+async function verifyBackendToken(){
+  const s = getSession();
+  try {
+    const r = await backendFetch('/auth/me');
+    if (r.status === 401) { if (backendToken) clearBackendLocal(); return null; }
+    if (!r.ok) return null;
+    const me = await r.json();
+    if (!s || String(me.email || '').toLowerCase() !== String(s.email || '').toLowerCase()) {
+      console.warn('[ScaleVid] Jeton appartenant à un autre compte : réinitialisé.');
+      resetBackendAuth();
+      return null;
+    }
+    return me;
+  } catch(e){ return null; }
+}
+// Le plan payé (webhook Stripe) vit côté serveur : on le recopie dans la session locale.
+async function syncSubscriptionFromBackend(){
+  const me = await verifyBackendToken();
+  if (!me) return;
+  const user = currentDbUser();
+  if (!user) return;
+  if (me.subscribed && TIERS[me.plan]) {
+    const t = TIERS[me.plan];
+    const annual = me.period === 'annual';
+    user.subscription = {
+      plan: me.plan,
+      period: annual ? 'annual' : 'monthly',
+      account_count: me.accountSlots || t.accounts,
+      total_price: annual ? t.annualBase : t.base,
+      session_id: 'stripe',
+    };
+  } else {
+    user.subscription = null;
+  }
+  persistUser(user);
+}
+async function remoteLogin(email, password){
+  try {
+    const res = await fetch(BACKEND + '/auth/login', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    backendToken = data.token;
+    localStorage.setItem('sv_backend_token', data.token);
+    return data;
+  } catch(e){ return null; }
+}
+const waitMax = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+
 // Tente de renouveler le JWT via le cookie httpOnly (posé lors du login ou d'un callback OAuth).
 // Appelé au démarrage si backendToken est absent de localStorage.
 async function tryRefreshToken() {
@@ -1819,6 +2279,8 @@ async function backendFetch(path, opts = {}) {
 // Crée ou ouvre une session backend en parallèle de la session locale simulée.
 // Appelé silencieusement depuis apiLogin / apiSignup.
 async function syncWithBackend(email, password, name) {
+  // Toujours repartir d'un état vierge : jamais de jeton hérité d'un autre compte.
+  clearBackendLocal();
   try {
     // 1) Essayer de se connecter
     let res = await backendFetch('/auth/login', {
@@ -1890,12 +2352,11 @@ async function connectOAuth(platform) {
 
   try {
     showToast("Redirection vers " + (platform === 'tiktok' ? 'TikTok' : 'Google') + "…", false);
-    const res = await fetch(BACKEND + '/auth/' + platform + '-start', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: session.email }),
-    });
+    // Le serveur identifie l'utilisateur par son jeton (plus par un email envoyé par le navigateur).
+    if (!backendToken) await tryRefreshToken();
+    const me = await verifyBackendToken();
+    if (!me) { showToast("Session expirée : déconnectez-vous puis reconnectez-vous, puis réessayez.", true); return; }
+    const res = await backendFetch('/auth/' + platform + '-start', { method: 'POST', body: JSON.stringify({}) });
     const data = await res.json();
     if (!res.ok || !data.url) {
       showToast(data.error || "Erreur de connexion.", true);
@@ -1991,7 +2452,7 @@ function getSession(){
   catch(e){ return null; }
 }
 function setSession(user){ localStorage.setItem('onair_session_v1', JSON.stringify(user)); }
-function clearSession(){ localStorage.removeItem('onair_session_v1'); }
+function clearSession(){ localStorage.removeItem('onair_session_v1'); resetBackendAuth(); }
 
 function findUser(db, email){ return db.users.find(u => u.email === email.toLowerCase().trim()); }
 
@@ -2010,22 +2471,38 @@ async function apiSignup({name, email, password}){
   // Garde le mot de passe en session pour pouvoir re-syncer si besoin (ex : clic TikTok)
   sessionStorage.setItem('sv_tmp_pw', password);
   // Synchronisation silencieuse avec le backend réel (si démarré)
-  syncWithBackend(emailNorm, password, name);
+  await waitMax(syncWithBackend(emailNorm, password, name), 12000);
   return session;
 }
 
 async function apiLogin({email, password}){
   if (!email || !password) throw new Error('Email et mot de passe requis.');
+  const emailNorm = email.toLowerCase().trim();
   const db = loadDB();
-  const user = findUser(db, email);
+  let user = findUser(db, emailNorm);
   const passwordHash = await sha256(password);
-  if (!user || user.passwordHash !== passwordHash) throw new Error('Email ou mot de passe incorrect.');
+  let remoteDone = false;
+  if (!user || user.passwordHash !== passwordHash) {
+    // Compte créé sur un autre appareil (ex : PC → téléphone) ou mot de passe changé ailleurs :
+    // on interroge le serveur, qui est la source de vérité.
+    clearBackendLocal();
+    const remote = await remoteLogin(emailNorm, password);
+    if (!remote) throw new Error('Email ou mot de passe incorrect.');
+    remoteDone = true;
+    if (!user) {
+      user = { id: db.nextId++, name: remote.user.name, email: emailNorm, passwordHash, accounts: [], clips: [], subscription: null };
+      db.users.push(user);
+    } else {
+      user.passwordHash = passwordHash;
+    }
+    saveDB(db);
+  }
   const session = { id: user.id, name: user.name, email: user.email };
   setSession(session);
   // Garde le mot de passe en session pour pouvoir re-syncer si besoin (ex : clic TikTok)
   sessionStorage.setItem('sv_tmp_pw', password);
-  // Synchronisation silencieuse avec le backend réel (si démarré)
-  syncWithBackend(email.toLowerCase().trim(), password, user.name);
+  // Obtient le jeton du bon compte (et uniquement de celui-là) avant d'afficher quoi que ce soit.
+  if (!remoteDone) await waitMax(syncWithBackend(emailNorm, password, user.name), 12000);
   return session;
 }
 
@@ -2293,9 +2770,11 @@ function renderNavUser(){
     block.className = 'nav__user';
     block.innerHTML = `<span class="name">${currentUser.name.split(' ')[0]}</span>
       <button class="btn btn-ghost" id="goDashBtn">Tableau de bord</button>
+      <button class="btn btn-ghost" id="profileBtnNav">Profil</button>
       <button class="btn btn-primary" id="logoutBtnNav">Déconnexion</button>`;
     cta.insertBefore(block, cta.querySelector('.nav__burger'));
     document.getElementById('goDashBtn').addEventListener('click', showDashboard);
+    document.getElementById('profileBtnNav').addEventListener('click', openProfile);
     document.getElementById('logoutBtnNav').addEventListener('click', doLogout);
   } else {
     cta.querySelectorAll('[data-auth]').forEach(el=>el.style.display='inline-flex');
@@ -2309,6 +2788,90 @@ function doLogout(){
   showLanding();
   showToast('Déconnecté.');
 }
+
+/* ===================== PROFIL / PARAMÈTRES ===================== */
+const profileOverlay = document.getElementById('profileOverlay');
+function profileMsg(kind, text){
+  const err = document.getElementById('profileError');
+  const ok = document.getElementById('profileOk');
+  err.classList.remove('show'); ok.classList.remove('show');
+  if (!text) return;
+  const box = kind === 'ok' ? ok : err;
+  box.textContent = text; box.classList.add('show');
+}
+function openProfile(){
+  const session = getSession();
+  if (!session) { openModal('login'); return; }
+  const user = currentDbUser();
+  const f = document.getElementById('profileForm');
+  f.name.value = session.name || '';
+  f.email.value = session.email || '';
+  document.getElementById('passwordForm').reset();
+  const labels = { creator: 'Créateur solo', creator_pro: 'Créateur Pro', agency: 'Agence' };
+  const s = user && user.subscription;
+  document.getElementById('profilePlanLine').textContent = s
+    ? `Abonnement : ${labels[s.plan] || s.plan} · ${s.period === 'annual' ? 'annuel' : 'mensuel'}`
+    : 'Abonnement : essai gratuit';
+  profileMsg();
+  profileOverlay.classList.add('open');
+}
+function closeProfile(){ profileOverlay.classList.remove('open'); }
+document.getElementById('profileClose').addEventListener('click', closeProfile);
+profileOverlay.addEventListener('click', (e)=>{ if (e.target === profileOverlay) closeProfile(); });
+document.addEventListener('keydown', (e)=>{ if (e.key === 'Escape') closeProfile(); });
+document.getElementById('profileBtn').addEventListener('click', openProfile);
+document.getElementById('profileLogout').addEventListener('click', ()=>{ closeProfile(); doLogout(); });
+
+document.getElementById('profileForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const btn = document.getElementById('profileSave');
+  const name = e.target.name.value.replace(/[<>]/g, '').trim();
+  if (!name) { profileMsg('err', 'Le nom ne peut pas être vide.'); return; }
+  setBusy(btn, true, 'Enregistrement…');
+  try {
+    const session = getSession();
+    const user = currentDbUser();
+    if (user) { user.name = name; persistUser(user); }
+    setSession({ ...session, name });
+    currentUser = getSession();
+    document.getElementById('userName').textContent = name;
+    renderNavUser();
+    // Le serveur garde aussi le nom (utilisé dans les emails) ; un échec ici n'est pas bloquant.
+    try { if (backendToken) await backendFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify({ name }) }); } catch(_){}
+    profileMsg('ok', 'Nom mis à jour.');
+  } finally { setBusy(btn, false, 'Enregistrer'); }
+});
+
+document.getElementById('passwordForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const btn = document.getElementById('passwordSave');
+  const cur = e.target.current.value, next = e.target.next.value, conf = e.target.confirm.value;
+  if (next.length < 6) { profileMsg('err', 'Le nouveau mot de passe doit contenir au moins 6 caractères.'); return; }
+  if (next !== conf) { profileMsg('err', 'Les deux nouveaux mots de passe ne correspondent pas.'); return; }
+  if (next === cur) { profileMsg('err', 'Le nouveau mot de passe doit être différent de l\'actuel.'); return; }
+  setBusy(btn, true, 'Modification…');
+  try {
+    const session = getSession();
+    const db = loadDB();
+    const user = findUser(db, session.email);
+    if (!user || user.passwordHash !== await sha256(cur)) { profileMsg('err', 'Mot de passe actuel incorrect.'); return; }
+    // Serveur d'abord (source de vérité) : on s'assure d'avoir un jeton valide pour CE compte.
+    let me = await verifyBackendToken();
+    if (!me) { await waitMax(syncWithBackend(session.email, cur, session.name), 12000); me = await verifyBackendToken(); }
+    if (!me) { profileMsg('err', 'Serveur injoignable. Réessayez dans un instant.'); return; }
+    const r = await backendFetch('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: cur, newPassword: next }) });
+    if (!r.ok) {
+      const d = await r.json().catch(()=>({}));
+      profileMsg('err', d.error || 'Impossible de modifier le mot de passe.');
+      return;
+    }
+    user.passwordHash = await sha256(next);
+    saveDB(db);
+    sessionStorage.setItem('sv_tmp_pw', next);
+    e.target.reset();
+    profileMsg('ok', 'Mot de passe modifié.');
+  } finally { setBusy(btn, false, 'Modifier le mot de passe'); }
+});
 
 document.getElementById('loginForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
@@ -2594,8 +3157,14 @@ function loadDashboardClipsOnly(){
 }
 
 async function loadDashboard(){
-  const user = currentDbUser();
+  let user = currentDbUser();
   if (!user) { showLanding(); return; }
+  // 1) jeton éventuel du retour OAuth, 2) vérification qu'il correspond bien à ce compte,
+  // 3) plan réellement payé (Stripe) recopié depuis le serveur.
+  checkOAuthCallback();
+  if (!backendToken) await tryRefreshToken();
+  await syncSubscriptionFromBackend();
+  user = currentDbUser() || user;
   document.getElementById('userName').textContent = user.name;
   renderAccounts(user.accounts || []);
   if (user.subscription) {
@@ -2702,8 +3271,20 @@ async function getFFmpeg(logFn){
   await loadScriptOnce('https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js');
   if (!window.FFmpeg) throw new Error('ffmpeg.wasm indisponible (chargement bloqué par le navigateur ou hors-ligne).');
   const { createFFmpeg } = window.FFmpeg;
-  ffmpegInstance = createFFmpeg({ log: false, corePath: 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js' });
-  await ffmpegInstance.load();
+  // Version multi-thread (rapide) uniquement si le navigateur l'autorise (SharedArrayBuffer + isolation
+  // cross-origin). Sinon : version mono-thread (@ffmpeg/core-st), compatible partout (Safari, iPhone…).
+  const ST = 'https://unpkg.com/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js';
+  const MT = 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js';
+  const canMT = typeof SharedArrayBuffer !== 'undefined' && window.crossOriginIsolated === true;
+  if (!canMT && logFn) logFn('Mode compatible activé (un peu plus lent, fonctionne sur tous les appareils)…');
+  ffmpegInstance = createFFmpeg({ log: false, corePath: canMT ? MT : ST });
+  try {
+    await ffmpegInstance.load();
+  } catch (e) {
+    if (!canMT) throw e;
+    ffmpegInstance = createFFmpeg({ log: false, corePath: ST }); // repli automatique
+    await ffmpegInstance.load();
+  }
   return ffmpegInstance;
 }
 
@@ -2865,14 +3446,14 @@ document.getElementById('videoInput').addEventListener('change', (e) => {
     const dur = video.duration;
     const opts = document.getElementById('longVideoOptions');
     const btn = document.getElementById('analyzeBtn');
-    if (dur && isFinite(dur) && dur < 62) {
-      // Vidéo courte : on cache les options de découpe (inutiles)
-      opts.style.display = 'none';
-      btn.textContent = `Analyser & programmer (${Math.round(dur)}s)`;
-    } else {
-      opts.style.display = 'flex';
-      btn.textContent = 'Analyser & préparer le short';
+    // Les réglages (nombre / durée des shorts) restent TOUJOURS visibles et modifiables.
+    opts.style.display = 'flex';
+    if (dur && isFinite(dur)) {
+      document.getElementById('shortsLen').max = String(Math.max(5, Math.min(180, Math.floor(dur))));
+      const hint = document.getElementById('shortsHint');
+      if (hint) hint.textContent = `Durée de la vidéo : ${Math.floor(dur / 60)} min ${Math.round(dur % 60)} s — réglez le nombre et la durée des shorts.`;
     }
+    btn.textContent = (dur && isFinite(dur) && dur < 62) ? `Analyser & programmer (${Math.round(dur)}s)` : 'Analyser & préparer le short';
   }, { once: true });
 });
 
@@ -2907,8 +3488,18 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
       return a * 0.55 + m * 0.45;
     });
 
-    const count = parseInt(document.getElementById('shortsCount').value, 10);
-    const desiredLen = parseInt(document.getElementById('shortsLen').value, 10);
+    let count = parseInt(document.getElementById('shortsCount').value, 10);
+    let desiredLen = parseInt(document.getElementById('shortsLen').value, 10);
+    if (!Number.isFinite(count) || count < 1) count = 4;
+    if (!Number.isFinite(desiredLen) || desiredLen < 5) desiredLen = 30;
+    count = Math.min(count, 20);
+    desiredLen = Math.min(desiredLen, 180, Math.max(5, Math.floor(duration)));
+    document.getElementById('shortsCount').value = count;
+    document.getElementById('shortsLen').value = desiredLen;
+    const maxPossible = Math.max(1, Math.floor(duration / desiredLen));
+    if (duration > desiredLen + 2 && count > maxPossible) {
+      setLog(`Cette vidéo permet au maximum ${maxPossible} short(s) de ${desiredLen}s sans chevauchement (${count} demandés).`);
+    }
     setLog('Détection des meilleurs moments…');
 
     const isNativeShort = duration <= desiredLen + 2;

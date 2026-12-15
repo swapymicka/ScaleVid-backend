@@ -1,5 +1,15 @@
 const nodemailer = require('nodemailer');
+const axios = require('axios');
 const config = require('../config');
+
+// Envoi via l'API HTTPS de Resend (port 443, non bloqué par Railway).
+async function sendViaResend({ to, subject, html }) {
+  await axios.post(
+    'https://api.resend.com/emails',
+    { from: config.email.from, to: [to], subject, html, reply_to: config.email.replyTo },
+    { headers: { Authorization: `Bearer ${config.email.resendKey}` }, timeout: 15000 }
+  );
+}
 
 let transporter = null;
 function getTransporter() {
@@ -14,9 +24,10 @@ function getTransporter() {
 }
 
 async function sendWelcomeEmail(user) {
-  const t = getTransporter();
-  if (!t) {
-    console.warn('[email] GMAIL_USER / GMAIL_APP_PASSWORD non configurés — email de bienvenue non envoyé.');
+  const useResend = !!config.email.resendKey;
+  const t = useResend ? null : getTransporter();
+  if (!useResend && !t) {
+    console.warn('[email] Ni RESEND_API_KEY ni GMAIL_USER/GMAIL_APP_PASSWORD configurés — email de bienvenue non envoyé.');
     return;
   }
 
@@ -131,13 +142,24 @@ async function sendWelcomeEmail(user) {
 </body>
 </html>`;
 
-  await t.sendMail({
-    from: `"${config.email.fromName || 'ScaleVid'}" <${config.email.user}>`,
-    to: user.email,
-    subject: `${firstName}, bienvenue sur ScaleVid 🎬 — ton essai gratuit t'attend`,
-    html,
-  });
-  console.log(`[email] Email de bienvenue envoyé à ${user.email}`);
+  const subject = `${firstName}, bienvenue sur ScaleVid 🎬 — ton essai gratuit t'attend`;
+  try {
+    if (useResend) {
+      await sendViaResend({ to: user.email, subject, html });
+    } else {
+      await t.sendMail({
+        from: `"${config.email.fromName || 'ScaleVid'}" <${config.email.user}>`,
+        to: user.email,
+        subject,
+        html,
+      });
+    }
+  } catch (e) {
+    // Remonte le détail renvoyé par l'API (domaine non vérifié, clé invalide…) dans les logs.
+    const detail = e.response?.data ? JSON.stringify(e.response.data) : e.message;
+    throw new Error(detail);
+  }
+  console.log(`[email] Email de bienvenue envoyé à ${user.email} (${useResend ? 'Resend' : 'SMTP'})`);
 }
 
 module.exports = { sendWelcomeEmail };

@@ -155,21 +155,14 @@ router.get('/auth/youtube/callback', async (req, res) => {
 
 /* -------------------------------- TIKTOK -------------------------------- */
 
-// Endpoint sans session ni mot de passe : reçoit juste l'email, trouve ou crée
-// l'utilisateur, et renvoie l'URL OAuth. TikTok/Google authentifient eux-mêmes.
-router.post('/auth/tiktok-start', async (req, res) => {
+// Démarre le flux OAuth pour l'utilisateur AUTHENTIFIÉ (jeton Bearer ou cookie).
+// Sécurité : l'identité vient du jeton, jamais d'un email envoyé par le navigateur —
+// sinon n'importe qui pouvait rattacher un compte social (et récupérer une session)
+// à l'adresse email d'un autre utilisateur.
+router.post('/auth/tiktok-start', requireAuth, async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ error: 'Email requis.' });
-
-    const emailNorm = email.toLowerCase().trim();
-    let user = await prisma.user.findUnique({ where: { email: emailNorm } });
-    if (!user) {
-      user = await prisma.user.create({
-        data: { name: emailNorm.split('@')[0], email: emailNorm, passwordHash: 'oauth-only' },
-      });
-    }
-
+    const user = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (!user) return res.status(401).json({ error: 'Session invalide. Reconnectez-vous.' });
     const url = tiktokService.getAuthUrl(buildState(user.id));
     res.json({ url });
   } catch (e) {
@@ -179,20 +172,10 @@ router.post('/auth/tiktok-start', async (req, res) => {
 });
 
 // Même chose pour YouTube
-router.post('/auth/youtube-start', async (req, res) => {
+router.post('/auth/youtube-start', requireAuth, async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ error: 'Email requis.' });
-
-    const emailNorm = email.toLowerCase().trim();
-    let user = await prisma.user.findUnique({ where: { email: emailNorm } });
-    if (!user) {
-      user = await prisma.user.create({
-        data: { name: emailNorm.split('@')[0], email: emailNorm, passwordHash: 'oauth-only' },
-      });
-    }
-
-    const youtubeService = require('../services/youtubeService');
+    const user = await prisma.user.findUnique({ where: { id: req.userId } });
+    if (!user) return res.status(401).json({ error: 'Session invalide. Reconnectez-vous.' });
     const url = youtubeService.getAuthUrl(buildState(user.id));
     res.json({ url });
   } catch (e) {
