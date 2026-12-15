@@ -56,7 +56,7 @@ function getPlanFromSession(session) {
       period:   session.metadata.period || 'monthly',
     };
   }
-  // 2. Via payment_link slug dans l'URL
+  // 2. Via payment_link (ne matche que si l'ID correspond ; sinon fallback line items)
   if (session.payment_link) {
     const info = PAYMENT_LINK_PLANS[session.payment_link];
     if (info) return info;
@@ -64,12 +64,33 @@ function getPlanFromSession(session) {
   return null;
 }
 
-// Helper : déduire le plan à partir des line items (price_id)
+// Mapping via montant (centimes) + période de facturation — filet de sécurité
+// fiable même sans variables STRIPE_PRICE_* (les prix sont fixes côté Stripe).
+const AMOUNT_PLANS = {
+  'month:799':   { plan: 'creator',     accounts: 1, period: 'monthly' },
+  'year:7999':   { plan: 'creator',     accounts: 1, period: 'annual'  },
+  'month:1399':  { plan: 'creator_pro', accounts: 2, period: 'monthly' },
+  'year:13900':  { plan: 'creator_pro', accounts: 2, period: 'annual'  },
+  'month:2899':  { plan: 'agency',      accounts: 4, period: 'monthly' },
+  'year:28999':  { plan: 'agency',      accounts: 4, period: 'annual'  },
+};
+
+function planFromPrice(price) {
+  if (!price) return null;
+  if (price.id && PRICE_ID_PLANS[price.id]) return PRICE_ID_PLANS[price.id];
+  const interval = price.recurring?.interval;
+  if (interval && price.unit_amount != null) {
+    return AMOUNT_PLANS[`${interval}:${price.unit_amount}`] || null;
+  }
+  return null;
+}
+
+// Helper : déduire le plan à partir des line items (price_id ou montant)
 async function getPlanFromLineItems(sessionId) {
   try {
     const lineItems = await stripe.checkout.sessions.listLineItems(sessionId, { limit: 5 });
     for (const item of lineItems.data) {
-      const info = PRICE_ID_PLANS[item.price?.id];
+      const info = planFromPrice(item.price);
       if (info) return info;
     }
   } catch (e) {
@@ -158,8 +179,7 @@ router.post('/stripe', express.raw({ type: 'application/json' }), async (req, re
       case 'customer.subscription.updated': {
         const sub      = event.data.object;
         const custId   = sub.customer;
-        const priceId  = sub.items?.data?.[0]?.price?.id;
-        const planInfo = PRICE_ID_PLANS[priceId];
+        const planInfo = planFromPrice(sub.items?.data?.[0]?.price);
 
         if (!custId) break;
 
