@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const prisma = require('../db');
 const config = require('../config');
 const { requireAuth } = require('../middleware/auth');
-const { sendWelcomeEmail } = require('../services/emailService');
+const { sendWelcomeEmail, sendLoginEmail } = require('../services/emailService');
 
 const router = express.Router();
 
@@ -104,6 +104,12 @@ router.post('/login', async (req, res) => {
     if (!ok) return res.status(401).json({ error: 'Email ou mot de passe incorrect.' });
     const token = signToken(user);
     setAuthCookie(res, token);
+
+    // Alerte de connexion en arrière-plan (n'attend pas, ne bloque jamais la connexion).
+    const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
+    sendLoginEmail(user, { ip, userAgent: req.headers['user-agent'] })
+      .catch((e) => console.error('[email] échec alerte de connexion:', e.message));
+
     res.json({ token, user: publicUser(user) });
   } catch (e) {
     console.error(e);

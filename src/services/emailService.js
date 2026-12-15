@@ -162,4 +162,81 @@ async function sendWelcomeEmail(user) {
   console.log(`[email] Email de bienvenue envoyé à ${user.email} (${useResend ? 'Resend' : 'SMTP'})`);
 }
 
-module.exports = { sendWelcomeEmail };
+// ── Alerte de connexion ──────────────────────────────────────────────────────
+// Court email envoyé à chaque connexion réussie : date, appareil, adresse IP.
+// Si ce n'est pas l'utilisateur, il peut réagir tout de suite (sécurité du compte).
+const lastLoginMail = new Map(); // userId -> timestamp, évite les doublons rapprochés
+
+function describeDevice(ua = '') {
+  const os = /iPhone/i.test(ua) ? 'iPhone'
+    : /iPad/i.test(ua) ? 'iPad'
+    : /Android/i.test(ua) ? 'Android'
+    : /Windows/i.test(ua) ? 'Windows'
+    : /Mac OS X|Macintosh/i.test(ua) ? 'Mac'
+    : /Linux/i.test(ua) ? 'Linux' : 'Appareil inconnu';
+  const browser = /Edg\//i.test(ua) ? 'Edge'
+    : /Firefox\//i.test(ua) ? 'Firefox'
+    : /Chrome\//i.test(ua) || /CriOS/i.test(ua) ? 'Chrome'
+    : /Safari\//i.test(ua) ? 'Safari' : 'navigateur inconnu';
+  return `${os} · ${browser}`;
+}
+
+async function sendLoginEmail(user, { ip, userAgent } = {}) {
+  const useResend = !!config.email.resendKey;
+  const t = useResend ? null : getTransporter();
+  if (!useResend && !t) return; // pas de configuration d'envoi : silencieux
+
+  // Au plus un email de connexion toutes les 10 minutes par utilisateur.
+  const now = Date.now();
+  if (now - (lastLoginMail.get(user.id) || 0) < 10 * 60 * 1000) return;
+  lastLoginMail.set(user.id, now);
+
+  const firstName = (user.name || '').split(' ')[0] || 'là';
+  const when = new Date().toLocaleString('fr-FR', {
+    timeZone: 'Europe/Paris', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+  const appUrl = config.appBaseUrl || 'https://www.scalevid.fr';
+  const subject = 'Nouvelle connexion à ton compte ScaleVid';
+  const html = `
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f4f4f8;font-family:-apple-system,Segoe UI,Helvetica,sans-serif;">
+  <div style="max-width:520px;margin:32px auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
+    <div style="background:#0d0d1a;padding:24px 36px;text-align:center;">
+      <div style="font-size:24px;font-weight:800;color:#ffffff;letter-spacing:-0.5px;">Scale<span style="color:#ff3b5c;">Vid</span></div>
+    </div>
+    <div style="padding:30px 36px;">
+      <h1 style="font-size:20px;color:#0d0d1a;margin:0 0 12px;">Bonjour ${firstName},</h1>
+      <p style="color:#444;line-height:1.7;margin:0 0 18px;">Une connexion à ton compte ScaleVid vient d'avoir lieu :</p>
+      <div style="background:#f8f8fc;border-radius:12px;padding:16px 20px;margin-bottom:22px;color:#333;font-size:14px;line-height:1.9;">
+        <strong>Date :</strong> ${when} (heure de Paris)<br>
+        <strong>Appareil :</strong> ${describeDevice(userAgent)}<br>
+        <strong>Adresse IP :</strong> ${ip || 'inconnue'}
+      </div>
+      <p style="color:#444;line-height:1.7;margin:0 0 22px;">Si c'est bien toi, tu n'as rien à faire. Sinon, change ton mot de passe tout de suite depuis l'onglet <strong>Profil</strong> de ton tableau de bord, ou réponds à cet email.</p>
+      <div style="text-align:center;">
+        <a href="${appUrl}" style="display:inline-block;background:#ff3b5c;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-size:14px;font-weight:700;">Ouvrir ScaleVid →</a>
+      </div>
+    </div>
+    <div style="background:#f8f8fc;padding:14px 36px;text-align:center;border-top:1px solid #e5e5e5;">
+      <p style="color:#bbb;font-size:11px;margin:0;">Email de sécurité automatique · © ${new Date().getFullYear()} ScaleVid</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  try {
+    if (useResend) {
+      await sendViaResend({ to: user.email, subject, html });
+    } else {
+      await t.sendMail({ from: `"${config.email.fromName || 'ScaleVid'}" <${config.email.user}>`, to: user.email, subject, html });
+    }
+  } catch (e) {
+    const detail = e.response?.data ? JSON.stringify(e.response.data) : e.message;
+    throw new Error(detail);
+  }
+  console.log(`[email] Alerte de connexion envoyée à ${user.email}`);
+}
+
+module.exports = { sendWelcomeEmail, sendLoginEmail };
