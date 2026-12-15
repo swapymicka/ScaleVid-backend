@@ -3423,12 +3423,14 @@ async function getFFmpeg(logFn){
   const MT = 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js';
   const canMT = typeof SharedArrayBuffer !== 'undefined' && window.crossOriginIsolated === true;
   if (!canMT && logFn) logFn('Mode compatible activé (un peu plus lent, fonctionne sur tous les appareils)…');
-  ffmpegInstance = createFFmpeg({ log: false, corePath: canMT ? MT : ST });
+  // La version mono-thread expose la fonction "main" (et non "proxy_main") : sans ce réglage,
+  // la découpe échoue avec "null is not an object (evaluating 'f.apply')".
+  ffmpegInstance = createFFmpeg({ log: false, corePath: canMT ? MT : ST, mainName: canMT ? 'proxy_main' : 'main' });
   try {
     await ffmpegInstance.load();
   } catch (e) {
     if (!canMT) throw e;
-    ffmpegInstance = createFFmpeg({ log: false, corePath: ST }); // repli automatique
+    ffmpegInstance = createFFmpeg({ log: false, corePath: ST, mainName: 'main' }); // repli automatique
     await ffmpegInstance.load();
   }
   return ffmpegInstance;
@@ -3734,7 +3736,7 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
       if (IS_MOBILE_DEVICE && uploadedFile.size > mobileLimitMB * 1024 * 1024) {
         throw new Error(`Cette vidéo (${Math.round(uploadedFile.size / 1048576)} Mo) est trop lourde pour être découpée depuis un téléphone (max ${mobileLimitMB} Mo). Utilisez un ordinateur ou une vidéo plus légère.`);
       }
-      const ffmpeg = await getFFmpeg(msg => setLog(msg));
+      let ffmpeg = await getFFmpeg(msg => setLog(msg));
       setLog('Moteur vidéo prêt.', true);
       const { fetchFile } = window.FFmpeg;
       const inputName = 'input_src.mp4';
@@ -3771,6 +3773,19 @@ document.getElementById('analyzeBtn').addEventListener('click', async () => {
         } catch (err) {
           console.error(err);
           setLog(`Échec de la découpe du short ${i+1} : ${err.message || err}`);
+          // Après une erreur le moteur reste "occupé" et refuserait toutes les découpes suivantes
+          // ("can only run one command at a time") : on le réinitialise proprement.
+          if (i < windows.length - 1) {
+            try {
+              try { ffmpeg.exit(); } catch(e) {}
+              ffmpegInstance = null;
+              ffmpeg = await getFFmpeg(msg => setLog(msg));
+              ffmpeg.FS('writeFile', inputName, await fetchFile(uploadedFile));
+            } catch (e2) {
+              setLog('Le moteur vidéo ne peut pas être relancé : ' + (e2.message || e2));
+              break;
+            }
+          }
         }
       }
       try { ffmpeg.FS('unlink', inputName); } catch(e) {}
