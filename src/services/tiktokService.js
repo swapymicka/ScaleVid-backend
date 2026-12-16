@@ -19,6 +19,9 @@ function getAuthUrl(state) {
     scope: SCOPES.join(','),
     redirect_uri: config.tiktok.redirectUri,
     state,
+    // Affiche toujours l'écran d'autorisation TikTok (choix du compte, permissions),
+    // même si l'utilisateur a déjà autorisé l'application.
+    disable_auto_auth: '1',
   });
   return `${AUTH_BASE}?${params.toString()}`;
 }
