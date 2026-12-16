@@ -160,14 +160,24 @@ async function uploadVideo({ accessToken, filePath, title, options }) {
   const { publish_id, upload_url } = initRes.data.data;
 
   // 2) Envoyer les octets de la vidéo vers l'URL d'upload fournie.
-  await axios.put(upload_url, fs.createReadStream(filePath), {
-    headers: {
-      'Content-Type': 'video/mp4',
-      'Content-Range': `bytes 0-${stat.size - 1}/${stat.size}`,
-    },
-    maxBodyLength: Infinity,
-    maxContentLength: Infinity,
-  });
+  //    TikTok exige un Content-Length explicite (pas de transfert « chunked »),
+  //    sinon l'URL d'upload répond 404.
+  try {
+    await axios.put(upload_url, fs.createReadStream(filePath), {
+      headers: {
+        'Content-Type': 'video/mp4',
+        'Content-Length': stat.size,
+        'Content-Range': `bytes 0-${stat.size - 1}/${stat.size}`,
+      },
+      maxBodyLength: Infinity,
+      maxContentLength: Infinity,
+      timeout: 5 * 60 * 1000,
+    });
+  } catch (putErr) {
+    // Message court : l'URL d'upload contient un jeton, on ne logge pas l'objet d'erreur complet.
+    console.error('[TikTok] ERREUR upload vidéo — HTTP', putErr.response?.status, '|', putErr.message);
+    throw new Error(`TikTok upload HTTP ${putErr.response?.status || 'réseau'} : l'envoi du fichier vidéo a échoué.`);
+  }
 
   return { platformPostId: publish_id };
 }
