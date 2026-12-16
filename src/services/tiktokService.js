@@ -35,7 +35,7 @@ async function exchangeCodeForTokens(code) {
   const res = await axios.post(TOKEN_URL, params, {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   });
-  console.log('[TikTok] token response:', JSON.stringify(res.data));
+  console.log('[TikTok] token response — scope:', res.data.scope, '| erreur:', res.data.error || 'aucune');
   // TikTok peut renvoyer une erreur JSON sans code HTTP d'erreur
   if (res.data.error) {
     throw new Error(`TikTok token error: ${res.data.error} — ${res.data.error_description || JSON.stringify(res.data)}`);
@@ -86,6 +86,13 @@ async function uploadVideo({ accessToken, filePath, title }) {
     const status = initErr.response?.status;
     const tiktokBody = initErr.response?.data;
     console.error('[TikTok] ERREUR init upload — HTTP', status, '| body complet:', JSON.stringify(tiktokBody));
+    const code = tiktokBody?.error?.code;
+    if (code === 'unaudited_client_can_only_post_to_private_accounts') {
+      throw new Error("TikTok n'autorise pas encore la publication automatique sur un compte public (l'application ScaleVid est en cours de validation par TikTok). Passez temporairement votre compte TikTok en privé pour tester, ou publiez manuellement ce short.");
+    }
+    if (code === 'access_token_invalid' || code === 'scope_not_authorized') {
+      throw new Error('Connexion TikTok expirée ou incomplète : déconnectez puis reconnectez votre compte TikTok.');
+    }
     throw new Error(`TikTok init HTTP ${status}: ${JSON.stringify(tiktokBody)}`);
   }
 
