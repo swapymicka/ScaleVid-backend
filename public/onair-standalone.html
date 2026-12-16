@@ -5100,5 +5100,47 @@ if (currentUser) {
 }
 </script>
 
+<style>
+.dt-hm{display:inline-flex;align-items:center;gap:4px;margin-left:6px;vertical-align:middle}
+.dt-hm select{width:auto!important;min-width:0;padding:6px 8px;font-size:13px;border-radius:10px;cursor:pointer}
+.dt-hm b{opacity:.6}
+</style>
+<script>
+/* Sélecteurs heure/minute (flèches) pour les champs datetime-local */
+(function(){
+  function pad(n){return String(n).padStart(2,'0');}
+  function opts(max,sel){var h='';for(var i=0;i<max;i++)h+='<option value="'+pad(i)+'"'+(i===sel?' selected':'')+'>'+pad(i)+'</option>';return h;}
+  function enhance(inp){
+    if(inp.dataset.hm) return;
+    inp.dataset.hm='1';
+    var box=document.createElement('span');
+    box.className='dt-hm';
+    box.innerHTML='<select aria-label="Heure"></select><b>:</b><select aria-label="Minutes"></select>';
+    inp.insertAdjacentElement('afterend',box);
+    var hs=box.children[0], ms=box.children[2];
+    function fromInput(){
+      var m=/T(\d\d):(\d\d)/.exec(inp.value||'');
+      var h=m?m[1]:'12', mi=m?m[2]:'00';
+      if(!hs.options.length){hs.innerHTML=opts(24,+h);ms.innerHTML=opts(60,+mi);}
+      hs.value=h; ms.value=mi;
+    }
+    function toInput(){
+      var d=(inp.value||'').split('T')[0];
+      if(!d){var n=new Date();d=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());}
+      inp.value=d+'T'+hs.value+':'+ms.value;
+      inp.dispatchEvent(new Event('input',{bubbles:true}));
+      inp.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    hs.addEventListener('change',toInput); ms.addEventListener('change',toInput);
+    inp.addEventListener('input',fromInput); inp.addEventListener('change',fromInput);
+    fromInput();
+    inp._hmSync=fromInput;
+  }
+  function scan(root){(root||document).querySelectorAll('input[type="datetime-local"]').forEach(enhance);}
+  new MutationObserver(function(){scan();}).observe(document.documentElement,{childList:true,subtree:true});
+  setInterval(function(){document.querySelectorAll('input[type="datetime-local"]').forEach(function(i){if(i._hmSync)i._hmSync();});},600);
+  scan();
+})();
+</script>
 </body>
 </html>
