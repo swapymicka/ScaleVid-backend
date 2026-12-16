@@ -50,7 +50,17 @@ async function getChannelInfo(accessToken, refreshToken) {
 // Upload réel d'un clip sur YouTube (en "Shorts" si la vidéo fait moins de 60s
 // et qu'on respecte le format vertical — YouTube détecte ça automatiquement
 // dès que #Shorts est dans le titre/description et que la vidéo est verticale).
-async function uploadVideo({ accessToken, refreshToken, tokenExpiresAt, filePath, title, description }) {
+const YT_PRIVACY = ['public', 'unlisted', 'private'];
+function sanitizeYouTubeOptions(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  return {
+    privacyStatus: YT_PRIVACY.includes(o.privacyStatus) ? o.privacyStatus : null,
+    madeForKids: typeof o.madeForKids === 'boolean' ? o.madeForKids : null, // choix explicite exigé
+    consent: o.consent === true,
+  };
+}
+
+async function uploadVideo({ accessToken, refreshToken, tokenExpiresAt, filePath, title, description, options }) {
   const client = getOAuthClient();
   client.setCredentials({
     access_token: accessToken,
@@ -65,11 +75,12 @@ async function uploadVideo({ accessToken, refreshToken, tokenExpiresAt, filePath
     part: ['snippet', 'status'],
     requestBody: {
       snippet: {
-        title,
-        description: `${description}\n\n#Shorts`,
+        title: String(title || '').slice(0, 100),
+        description: `${description || ''}\n\n#Shorts`,
       },
       status: {
-        privacyStatus: 'public', // ou "private" / "unlisted" selon les besoins
+        privacyStatus: options?.privacyStatus || 'public',
+        selfDeclaredMadeForKids: options?.madeForKids === true,
       },
     },
     media: {
@@ -80,4 +91,4 @@ async function uploadVideo({ accessToken, refreshToken, tokenExpiresAt, filePath
   return { platformPostId: res.data.id };
 }
 
-module.exports = { getAuthUrl, exchangeCodeForTokens, getChannelInfo, uploadVideo };
+module.exports = { getAuthUrl, exchangeCodeForTokens, getChannelInfo, uploadVideo, sanitizeYouTubeOptions };

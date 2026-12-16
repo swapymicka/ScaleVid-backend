@@ -78,7 +78,7 @@ router.get('/videos', requireAuth, async (req, res) => {
 router.post('/shorts/schedule', requireAuth, upload.single('video'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Fichier vidéo manquant.' });
-    const { socialAccountId, scheduledAt, title, hashtags, tiktokOptions } = req.body;
+    const { socialAccountId, scheduledAt, title, hashtags, tiktokOptions, youtubeOptions } = req.body;
     if (!socialAccountId || !scheduledAt) {
       return res.status(400).json({ error: 'socialAccountId et scheduledAt sont requis.' });
     }
@@ -112,6 +112,15 @@ router.post('/shorts/schedule', requireAuth, upload.single('video'), async (req,
       if (opts.brandContent && opts.privacyLevel === 'SELF_ONLY') {
         return res.status(400).json({ error: 'Un contenu de marque ne peut pas être privé.' });
       }
+      postOptions = JSON.stringify(opts);
+    } else if (account.provider === 'youtube') {
+      // YouTube : visibilité, déclaration « made for kids » et consentement explicites.
+      let parsed = null;
+      try { parsed = youtubeOptions ? JSON.parse(youtubeOptions) : null; } catch {}
+      const opts = youtubeService.sanitizeYouTubeOptions(parsed);
+      if (!opts.privacyStatus) return res.status(400).json({ error: 'Choisissez la visibilité de la vidéo YouTube.' });
+      if (opts.madeForKids === null) return res.status(400).json({ error: "Indiquez si la vidéo est destinée aux enfants (obligation YouTube)." });
+      if (!opts.consent) return res.status(400).json({ error: 'Le consentement à la publication YouTube est requis.' });
       postOptions = JSON.stringify(opts);
     }
 
@@ -269,6 +278,7 @@ async function publishScheduledPost(postId) {
         filePath: post.clip.outputPath,
         title: post.clip.title,
         description: post.clip.caption,
+        options: (() => { try { return post.options ? JSON.parse(post.options) : null; } catch { return null; } })(),
       });
       console.log('[Publish] Upload réussi, videoId YouTube:', result.platformPostId);
     } else if (post.socialAccount.provider === 'tiktok') {

@@ -4386,6 +4386,75 @@ function openTikTokPublishModal({ account, short, title, tags, when }) {
   });
 }
 
+
+/* ===== Panneau « Publier sur YouTube » ===== */
+const YT_PRIVACY_LABELS = { public: 'Publique', unlisted: 'Non répertoriée (visible avec le lien)', private: 'Privée (moi uniquement)' };
+
+function openYouTubePublishModal({ account, short, title, tags, when }) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay open';
+    overlay.innerHTML = `
+      <div class="modal modal--tiktok" role="dialog" aria-modal="true" aria-label="Publier sur YouTube">
+        <button class="modal__close" type="button" data-yt-close aria-label="Fermer">×</button>
+        <h3 class="tt-title">Publier sur YouTube</h3>
+        <div class="tt-account">Cette vidéo sera publiée sur la chaîne YouTube : <b>${ttEsc(account.handle || 'chaîne YouTube')}</b></div>
+        <video class="tt-preview" controls playsinline muted preload="metadata" src="${ttEsc(short.url || '')}"></video>
+        <div class="tt-field">
+          <label class="tt-label" for="ytTitle">Titre (modifiable, 100 caractères max)</label>
+          <input type="text" id="ytTitle" class="input" maxlength="100">
+        </div>
+        <div class="tt-field">
+          <label class="tt-label" for="ytTags">Description / hashtags (modifiables)</label>
+          <textarea id="ytTags" rows="2" maxlength="1000" class="input"></textarea>
+          <div class="tt-note">« #Shorts » est ajouté automatiquement à la description pour que YouTube reconnaisse votre vidéo comme un Short.</div>
+        </div>
+        <div class="tt-field">
+          <label class="tt-label" for="ytPrivacy">Visibilité</label>
+          <select id="ytPrivacy" class="input">
+            <option value="" selected disabled>Choisir…</option>
+            ${Object.keys(YT_PRIVACY_LABELS).map(k => `<option value="${k}">${YT_PRIVACY_LABELS[k]}</option>`).join('')}
+          </select>
+        </div>
+        <div class="tt-field">
+          <span class="tt-label">Cette vidéo est-elle « conçue pour les enfants » ? (obligatoire)</span>
+          <div class="tt-checks">
+            <label class="tt-check"><input type="radio" name="ytKids" value="no"> Non, elle n'est pas conçue pour les enfants</label>
+            <label class="tt-check"><input type="radio" name="ytKids" value="yes"> Oui, elle est conçue pour les enfants</label>
+          </div>
+          <div class="tt-note">YouTube exige cette déclaration pour chaque vidéo (réglementation COPPA).</div>
+        </div>
+        <label class="tt-check" style="margin:12px 0;"><input type="checkbox" id="ytConsent"> <span>Je confirme que ce contenu m'appartient et respecte les <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener" style="color:var(--pink);">Conditions d'utilisation de YouTube</a>.</span></label>
+        <div class="tt-note">Rien n'est envoyé à YouTube avant votre confirmation. ScaleVid n'ajoute aucun logo ni filigrane à votre vidéo. Après la publication, YouTube peut mettre quelques minutes à traiter la vidéo.</div>
+        <div class="tt-actions">
+          <button type="button" class="btn btn-ghost" data-yt-cancel>Annuler</button>
+          <button type="button" class="btn btn-primary" data-yt-submit disabled>Confirmer et programmer sur YouTube</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const $ = (sel) => overlay.querySelector(sel);
+    const close = (val) => { overlay.remove(); resolve(val); };
+    $('#ytTitle').value = title || '';
+    $('#ytTags').value = tags || '';
+    const privacy = $('#ytPrivacy'), consent = $('#ytConsent'), submit = $('[data-yt-submit]');
+    const kids = () => { const r = overlay.querySelector('input[name="ytKids"]:checked'); return r ? r.value : ''; };
+    function refresh() { submit.disabled = !(privacy.value && kids() && consent.checked && $('#ytTitle').value.trim()); }
+    overlay.addEventListener('change', refresh);
+    $('#ytTitle').addEventListener('input', refresh);
+    $('[data-yt-close]').addEventListener('click', () => close(null));
+    $('[data-yt-cancel]').addEventListener('click', () => close(null));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(null); });
+    submit.addEventListener('click', () => {
+      if (submit.disabled) return;
+      close({
+        title: $('#ytTitle').value.trim(),
+        tags: $('#ytTags').value.trim(),
+        options: { privacyStatus: privacy.value, madeForKids: kids() === 'yes', consent: true },
+      });
+    });
+  });
+}
+
 async function scheduleShort(shortId){
   const user = currentDbUser();
   if (!user) return;
@@ -4439,7 +4508,7 @@ async function scheduleShort(shortId){
   if (isNaN(when.getTime())) { showToast('Date invalide.', true); return; }
 
   // ── TikTok : panneau obligatoire (pseudo, visibilité, interactions, contenu commercial, consentement) ──
-  let tiktokOptions = null;
+  let tiktokOptions = null, youtubeOptions = null;
   let finalTitle = customTitle, finalTags = customTags;
   if (isReal && backendToken && account.platform === 'tiktok') {
     const choice = await openTikTokPublishModal({ account, short, title: customTitle, tags: customTags, when });
@@ -4447,6 +4516,12 @@ async function scheduleShort(shortId){
     finalTitle = choice.title || customTitle;
     finalTags = choice.tags;
     tiktokOptions = choice.options;
+  } else if (isReal && backendToken && account.platform === 'youtube') {
+    const choice = await openYouTubePublishModal({ account, short, title: customTitle, tags: customTags, when });
+    if (!choice) return;
+    finalTitle = choice.title || customTitle;
+    finalTags = choice.tags;
+    youtubeOptions = choice.options;
   }
 
   // ── Compte RÉEL (OAuth) : envoi au backend pour vraie publication ──
@@ -4462,6 +4537,7 @@ async function scheduleShort(shortId){
       form.append('title', finalTitle);
       form.append('hashtags', finalTags);
       if (tiktokOptions) form.append('tiktokOptions', JSON.stringify(tiktokOptions));
+      if (youtubeOptions) form.append('youtubeOptions', JSON.stringify(youtubeOptions));
       const res = await backendFetch('/shorts/schedule', { method: 'POST', body: form, noJson: true });
       if (!res.ok) throw new Error((await res.json()).error || 'Erreur serveur');
       const data = await res.json();
