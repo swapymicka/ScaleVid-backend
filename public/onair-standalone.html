@@ -4783,7 +4783,7 @@ function renderQueue(){
         <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${p.title || ''}">${p.title || 'Short'}</td>
         <td><span class="platform-pill ${p.platform}">${p.platform === 'youtube' ? 'YouTube' : 'TikTok'}</span> ${p.handle}</td>
         <td class="countdown">${when.toLocaleString('fr-FR')}</td>
-        <td><span class="badge ${p.status === 'published' ? 'published' : ''}">${p.status === 'published' ? 'Publié' : 'Programmé'}</span></td>
+        <td><span class="badge ${p.status === 'published' ? 'published' : ''}" ${p.status === 'failed' ? `style="background:rgba(248,113,113,.15);color:#f87171;" title="${String(p.error || '').replace(/"/g, '&quot;')}"` : ''}>${p.status === 'published' ? 'Publié' : (p.status === 'failed' ? 'Échec' : 'Programmé')}</span></td>
         <td>${canEdit ? `<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="toggleEditRow('${p.id}')">✏️ Modifier</button>` : ''}</td>
       </tr>
       ${canEdit ? `<tr data-edit-row="${p.id}" style="display:none;">
@@ -4913,13 +4913,54 @@ async function cancelPost(postId, backendPostId) {
   renderClips(apiGetClips());
 }
 
+
+// Statuts RÉELS des publications envoyées au backend (YouTube/TikTok) : on n'invente plus « Publié ».
+let _lastPostSync = 0;
+async function syncRealPostStatuses(force){
+  const user = currentDbUser();
+  if (!user || !backendToken || !user.scheduledPosts) return;
+  if (!force && Date.now() - _lastPostSync < 25000) return;
+  const real = user.scheduledPosts.filter(p => p.backendPostId && p.status !== 'failed');
+  if (!real.length) return;
+  _lastPostSync = Date.now();
+  try {
+    const res = await backendFetch('/shorts/schedule/status?ids=' + encodeURIComponent(real.map(p => p.backendPostId).join(',')));
+    if (!res.ok) return;
+    const data = await res.json();
+    let changed = false;
+    (data.posts || []).forEach(sp => {
+      const p = real.find(x => String(x.backendPostId) === String(sp.id));
+      if (!p) return;
+      if (sp.status === 'failed' && p.status !== 'failed') {
+        p.status = 'failed'; p.error = sp.error || 'La publication a échoué.';
+        const clip = user.clips.find(c => c.id === p.clipId);
+        if (clip) clip.status = 'failed';
+        changed = true;
+        showToast(`Échec de la publication sur ${p.handle} : ${p.error}`, true);
+      } else if (sp.status === 'published' && p.status !== 'published') {
+        p.status = 'published';
+        const clip = user.clips.find(c => c.id === p.clipId);
+        if (clip) clip.status = 'published';
+        changed = true;
+        showToast(`Publié sur ${p.handle} : « ${p.title || 'short'} ».`);
+      }
+    });
+    if (changed) {
+      persistUser(user);
+      const dash = document.getElementById('page-dashboard');
+      if (dash && dash.style.display !== 'none') { renderClips(apiGetClips()); renderQueue(); }
+    }
+  } catch (e) { /* réseau : on réessaiera */ }
+}
+
 function checkScheduledPublishes(){
+  syncRealPostStatuses();
   const user = currentDbUser();
   if (!user || !user.scheduledPosts.length) return;
   const now = new Date();
   let changed = false;
   user.scheduledPosts.forEach(p => {
-    if (p.status === 'scheduled' && new Date(p.when) <= now) {
+    if (!p.backendPostId && p.status === 'scheduled' && new Date(p.when) <= now) {
       p.status = 'published';
       const clip = user.clips.find(c => c.id === p.clipId);
       if (clip) { clip.status = 'published'; clip.views = Math.floor(Math.random() * 5000); }

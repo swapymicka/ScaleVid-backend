@@ -155,6 +155,23 @@ router.post('/shorts/schedule', requireAuth, upload.single('video'), async (req,
   }
 });
 
+// Statuts réels des publications programmées (le site s'en sert pour afficher
+// « Publié » ou « Échec » d'après ce que YouTube/TikTok ont vraiment répondu).
+router.get('/shorts/schedule/status', requireAuth, async (req, res) => {
+  try {
+    const ids = String(req.query.ids || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 100);
+    if (!ids.length) return res.json({ posts: [] });
+    const posts = await prisma.scheduledPost.findMany({
+      where: { id: { in: ids }, socialAccount: { userId: req.userId } },
+      select: { id: true, status: true, error: true, platformPostId: true },
+    });
+    res.json({ posts });
+  } catch (e) {
+    console.error('shorts/schedule/status error:', e);
+    res.status(500).json({ error: 'Erreur serveur.' });
+  }
+});
+
 // Suppression d'un post programmé
 router.delete('/shorts/schedule/:id', requireAuth, async (req, res) => {
   try {
