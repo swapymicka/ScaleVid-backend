@@ -1219,6 +1219,27 @@ button,.btn,a,select,input{touch-action:manipulation;}
   .upload-options{grid-template-columns:1fr;}
   .nav__user .btn{padding:8px 10px;font-size:12px;}
 }
+
+/* ===== Panneau « Publier sur TikTok » (exigences Content Sharing Guidelines) ===== */
+.modal--tiktok{max-width:560px;max-height:92vh;overflow-y:auto;text-align:left;}
+.tt-title{font-size:22px;margin:0 0 4px;font-weight:700;}
+.tt-account{font-size:14px;color:var(--muted);margin-bottom:16px;}
+.tt-account b{color:var(--text);}
+.tt-field{margin-bottom:14px;}
+.tt-field label.tt-label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;}
+.tt-field input[type=text],.tt-field textarea,.tt-field select{width:100%;box-sizing:border-box;}
+.tt-preview{width:100%;max-height:260px;background:#000;border-radius:14px;margin-bottom:14px;}
+.tt-checks{display:grid;gap:8px;}
+.tt-check{display:flex;align-items:center;gap:10px;font-size:14px;}
+.tt-check input{width:18px;height:18px;accent-color:#FF3B5C;}
+.tt-check.is-disabled{opacity:.45;}
+.tt-note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;}
+.tt-warn{font-size:13px;color:#FFC247;margin-top:6px;}
+.tt-error{font-size:14px;color:#f87171;margin:10px 0;}
+.tt-consent{font-size:12px;color:var(--muted);margin:14px 0;line-height:1.5;}
+.tt-consent a{color:var(--pink);}
+.tt-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap;}
+.tt-actions .btn[disabled]{opacity:.45;cursor:not-allowed;}
 </style>
 </head>
 <body>
@@ -4367,6 +4388,151 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
+
+/* ===== Panneau « Publier sur TikTok » ===== */
+const TT_PRIVACY_LABELS = {
+  PUBLIC_TO_EVERYONE: 'Tout le monde',
+  MUTUAL_FOLLOW_FRIENDS: 'Amis (abonnements mutuels)',
+  FOLLOWER_OF_CREATOR: 'Mes abonnés',
+  SELF_ONLY: 'Moi uniquement',
+};
+function ttEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// Affiche le panneau et retourne { title, tags, options } ou null si l'utilisateur annule.
+function openTikTokPublishModal({ account, short, title, tags, when }) {
+  return new Promise(async (resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay open';
+    overlay.innerHTML = `
+      <div class="modal modal--tiktok" role="dialog" aria-modal="true" aria-label="Publier sur TikTok">
+        <button class="modal__close" type="button" data-tt-close aria-label="Fermer">×</button>
+        <h3 class="tt-title">Publier sur TikTok</h3>
+        <div class="tt-account" data-tt-account>Chargement des informations du compte TikTok…</div>
+        <div data-tt-body style="display:none;"></div>
+        <div class="tt-error" data-tt-error style="display:none;"></div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const $ = (sel) => overlay.querySelector(sel);
+    const close = (val) => { overlay.remove(); resolve(val); };
+    $('[data-tt-close]').addEventListener('click', () => close(null));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(null); });
+
+    // 1) Infos du créateur (pseudo, visibilités autorisées, interactions, durée max)
+    let info;
+    try {
+      const res = await backendFetch('/accounts/' + encodeURIComponent(account.id) + '/tiktok-creator-info');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Impossible de lire les informations du compte TikTok.');
+      info = data.info;
+    } catch (e) {
+      $('[data-tt-account]').textContent = '';
+      const err = $('[data-tt-error]'); err.style.display = 'block'; err.textContent = e.message;
+      return;
+    }
+    const nick = info.nickname || info.username || account.handle || 'compte TikTok';
+    $('[data-tt-account]').innerHTML = 'Cette vidéo sera publiée sur le compte TikTok : <b>' + ttEsc(nick) + '</b>' + (info.username && info.username !== nick ? ' (@' + ttEsc(info.username) + ')' : '');
+
+    const tooLong = info.maxVideoPostDurationSec && short.duration && short.duration > info.maxVideoPostDurationSec;
+    const options = (info.privacyLevelOptions || []).filter(k => TT_PRIVACY_LABELS[k]);
+    const body = $('[data-tt-body]');
+    body.style.display = 'block';
+    body.innerHTML = `
+      <video class="tt-preview" controls playsinline muted preload="metadata" src="${ttEsc(short.url || '')}"></video>
+      <div class="tt-field">
+        <label class="tt-label" for="ttTitle">Titre (modifiable)</label>
+        <textarea id="ttTitle" rows="2" maxlength="2000" class="input"></textarea>
+      </div>
+      <div class="tt-field">
+        <label class="tt-label" for="ttTags">Hashtags (modifiables)</label>
+        <input type="text" id="ttTags" class="input" maxlength="300">
+      </div>
+      <div class="tt-field">
+        <label class="tt-label" for="ttPrivacy">Qui peut voir cette vidéo ?</label>
+        <select id="ttPrivacy" class="input">
+          <option value="" selected disabled>Choisir…</option>
+          ${options.map(k => `<option value="${k}">${TT_PRIVACY_LABELS[k]}</option>`).join('')}
+        </select>
+        <div class="tt-note" data-tt-privacy-note style="display:none;"></div>
+      </div>
+      <div class="tt-field">
+        <span class="tt-label">Autoriser les utilisateurs à :</span>
+        <div class="tt-checks">
+          <label class="tt-check ${info.commentDisabled ? 'is-disabled' : ''}"><input type="checkbox" id="ttComment" ${info.commentDisabled ? 'disabled' : ''}> Commenter${info.commentDisabled ? ' (désactivé dans vos réglages TikTok)' : ''}</label>
+          <label class="tt-check ${info.duetDisabled ? 'is-disabled' : ''}"><input type="checkbox" id="ttDuet" ${info.duetDisabled ? 'disabled' : ''}> Faire un Duo${info.duetDisabled ? ' (désactivé dans vos réglages TikTok)' : ''}</label>
+          <label class="tt-check ${info.stitchDisabled ? 'is-disabled' : ''}"><input type="checkbox" id="ttStitch" ${info.stitchDisabled ? 'disabled' : ''}> Faire un Stitch${info.stitchDisabled ? ' (désactivé dans vos réglages TikTok)' : ''}</label>
+        </div>
+      </div>
+      <div class="tt-field">
+        <label class="tt-check"><input type="checkbox" id="ttCommercial"> <span>Divulgation de contenu commercial : cette vidéo promeut une marque, un produit ou un service</span></label>
+        <div id="ttCommercialBox" style="display:none;margin-top:10px;" class="tt-checks">
+          <label class="tt-check"><input type="checkbox" id="ttBrandOrganic"> Votre marque (vous vous promouvez ou promouvez votre activité)</label>
+          <label class="tt-check" id="ttBrandContentWrap"><input type="checkbox" id="ttBrandContent"> Contenu de marque (vous promouvez une marque ou un tiers)</label>
+          <div class="tt-note" data-tt-label-note></div>
+        </div>
+      </div>
+      ${tooLong ? '<div class="tt-warn">Cette vidéo dépasse la durée maximale autorisée par TikTok pour ce compte (' + info.maxVideoPostDurationSec + ' s).</div>' : ''}
+      <div class="tt-consent" data-tt-consent></div>
+      <div class="tt-note">Après la publication, la vidéo peut mettre quelques minutes à être traitée et à apparaître sur votre profil TikTok. ScaleVid n'ajoute aucun logo ni filigrane à votre vidéo, et rien n'est envoyé à TikTok avant votre confirmation.</div>
+      <div class="tt-actions">
+        <button type="button" class="btn btn-ghost" data-tt-cancel>Annuler</button>
+        <button type="button" class="btn btn-primary" data-tt-submit disabled>Confirmer et programmer sur TikTok</button>
+      </div>`;
+    $('#ttTitle').value = title || '';
+    $('#ttTags').value = tags || '';
+
+    const privacy = $('#ttPrivacy'), commercial = $('#ttCommercial'), box = $('#ttCommercialBox');
+    const brandOrg = $('#ttBrandOrganic'), brandCon = $('#ttBrandContent'), submit = $('[data-tt-submit]');
+    const consent = $('[data-tt-consent]'), labelNote = $('[data-tt-label-note]'), privNote = $('[data-tt-privacy-note]');
+
+    function refresh() {
+      box.style.display = commercial.checked ? 'grid' : 'none';
+      const isPrivate = privacy.value === 'SELF_ONLY';
+      // Un contenu de marque ne peut pas être privé (règle TikTok).
+      brandCon.disabled = isPrivate;
+      $('#ttBrandContentWrap').classList.toggle('is-disabled', isPrivate);
+      if (isPrivate && brandCon.checked) brandCon.checked = false;
+      const privOpt = privacy.querySelector('option[value="SELF_ONLY"]');
+      if (privOpt) privOpt.disabled = !!(commercial.checked && brandCon.checked);
+      const notes = [];
+      if (commercial.checked && isPrivate) notes.push("La visibilité d'un contenu de marque ne peut pas être privée.");
+      if (commercial.checked && brandCon.checked) notes.push("Contenu de marque : la visibilité « Moi uniquement » est indisponible.");
+      privNote.style.display = notes.length ? 'block' : 'none'; privNote.textContent = notes.join(' ');
+      let lab = '';
+      if (commercial.checked && brandCon.checked) lab = "Your photo/video will be labeled as 'Paid partnership'";
+      else if (commercial.checked && brandOrg.checked) lab = "Your photo/video will be labeled as 'Promotional content'";
+      labelNote.textContent = lab;
+      const music = '<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>';
+      const brand = '<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a>';
+      consent.innerHTML = (commercial.checked && brandCon.checked)
+        ? "By posting, you agree to TikTok's " + brand + ' and ' + music + '.'
+        : "By posting, you agree to TikTok's " + music + '.';
+      const commercialOk = !commercial.checked || brandOrg.checked || brandCon.checked;
+      submit.disabled = !(privacy.value && commercialOk && !tooLong);
+    }
+    [privacy, commercial, brandOrg, brandCon].forEach(el => el.addEventListener('change', refresh));
+    refresh();
+
+    $('[data-tt-cancel]').addEventListener('click', () => close(null));
+    submit.addEventListener('click', () => {
+      if (submit.disabled) return;
+      close({
+        title: $('#ttTitle').value.trim(),
+        tags: $('#ttTags').value.trim(),
+        options: {
+          privacyLevel: privacy.value,
+          allowComment: $('#ttComment').checked && !info.commentDisabled,
+          allowDuet: $('#ttDuet').checked && !info.duetDisabled,
+          allowStitch: $('#ttStitch').checked && !info.stitchDisabled,
+          commercial: commercial.checked,
+          brandOrganic: commercial.checked && brandOrg.checked,
+          brandContent: commercial.checked && brandCon.checked,
+          consent: true,
+        },
+      });
+    });
+  });
+}
+
 async function scheduleShort(shortId){
   const user = currentDbUser();
   if (!user) return;
@@ -4419,6 +4585,17 @@ async function scheduleShort(shortId){
   const when = new Date(whenInput.value);
   if (isNaN(when.getTime())) { showToast('Date invalide.', true); return; }
 
+  // ── TikTok : panneau obligatoire (pseudo, visibilité, interactions, contenu commercial, consentement) ──
+  let tiktokOptions = null;
+  let finalTitle = customTitle, finalTags = customTags;
+  if (isReal && backendToken && account.platform === 'tiktok') {
+    const choice = await openTikTokPublishModal({ account, short, title: customTitle, tags: customTags, when });
+    if (!choice) return; // annulé : rien n'est envoyé
+    finalTitle = choice.title || customTitle;
+    finalTags = choice.tags;
+    tiktokOptions = choice.options;
+  }
+
   // ── Compte RÉEL (OAuth) : envoi au backend pour vraie publication ──
   if (isReal && backendToken) {
     const btn = document.querySelector(`[data-schedule="${shortId}"]`);
@@ -4429,8 +4606,9 @@ async function scheduleShort(shortId){
       form.append('video', blob, 'short.mp4');
       form.append('socialAccountId', account.id);
       form.append('scheduledAt', when.toISOString());
-      form.append('title', customTitle);
-      form.append('hashtags', customTags);
+      form.append('title', finalTitle);
+      form.append('hashtags', finalTags);
+      if (tiktokOptions) form.append('tiktokOptions', JSON.stringify(tiktokOptions));
       const res = await backendFetch('/shorts/schedule', { method: 'POST', body: form, noJson: true });
       if (!res.ok) throw new Error((await res.json()).error || 'Erreur serveur');
       const data = await res.json();
@@ -4460,8 +4638,8 @@ async function scheduleShort(shortId){
   user.scheduledPosts.push({
     id: Date.now() + 1,
     backendPostId: account._backendPostId || null,
-    title: customTitle,
-    hashtags: customTags,
+    title: finalTitle,
+    hashtags: finalTags,
     shortId,
     clipId: clip.id,
     accountId: account.id,

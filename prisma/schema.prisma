@@ -87,5 +87,6 @@ model ScheduledPost {
   status          String   @default("scheduled") // scheduled -> publishing -> published -> failed
   platformPostId  String?
   error           String?
+  options         String?  // JSON : réglages de publication choisis par l'utilisateur (TikTok)
   createdAt       DateTime @default(now())
 }

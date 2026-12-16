@@ -6,6 +6,7 @@ const AUTH_BASE = 'https://www.tiktok.com/v2/auth/authorize/';
 const TOKEN_URL = 'https://open.tiktokapis.com/v2/oauth/token/';
 const USERINFO_URL = 'https://open.tiktokapis.com/v2/user/info/';
 const POST_INIT_URL = 'https://open.tiktokapis.com/v2/post/publish/video/init/';
+const CREATOR_INFO_URL = 'https://open.tiktokapis.com/v2/post/publish/creator_info/query/';
 const POST_STATUS_URL = 'https://open.tiktokapis.com/v2/post/publish/status/fetch/';
 
 const SCOPES = ['user.info.basic', 'video.publish'];
@@ -59,7 +60,56 @@ async function getUserInfo(accessToken) {
 // avant d'autoriser le mode "Direct Post" sur de vrais comptes utilisateurs.
 // Tant que l'app n'est pas validée, seul le mode "draft" (l'utilisateur doit
 // finaliser la publication dans l'app TikTok) est disponible.
-async function uploadVideo({ accessToken, filePath, title }) {
+// Infos du créateur (obligatoire avant d'afficher la page « Publier sur TikTok »).
+async function queryCreatorInfo(accessToken) {
+  try {
+    const res = await axios.post(CREATOR_INFO_URL, {}, {
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
+    });
+    const d = res.data?.data;
+    if (!d) throw new Error('Réponse TikTok invalide.');
+    return {
+      username: d.creator_username || null,
+      nickname: d.creator_nickname || null,
+      avatarUrl: d.creator_avatar_url || null,
+      privacyLevelOptions: d.privacy_level_options || [],
+      commentDisabled: !!d.comment_disabled,
+      duetDisabled: !!d.duet_disabled,
+      stitchDisabled: !!d.stitch_disabled,
+      maxVideoPostDurationSec: d.max_video_post_duration_sec || null,
+    };
+  } catch (e) {
+    const code = e.response?.data?.error?.code;
+    const err = new Error(code === 'spam_risk_too_many_posts' || code === 'reached_active_user_cap'
+      ? 'TikTok ne permet pas de publier pour le moment. Réessayez plus tard.'
+      : (code === 'access_token_invalid' || code === 'scope_not_authorized')
+        ? 'Connexion TikTok expirée ou incomplète : reconnectez votre compte TikTok.'
+        : (e.message || 'Impossible de lire les informations du compte TikTok.'));
+    err.tiktokCode = code;
+    throw err;
+  }
+}
+
+// Réglages de publication autorisés côté serveur (validation stricte).
+const PRIVACY_LEVELS = ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'];
+function sanitizePostOptions(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const privacy = PRIVACY_LEVELS.includes(o.privacyLevel) ? o.privacyLevel : null;
+  const brandContent = !!o.brandContent;
+  const brandOrganic = !!o.brandOrganic;
+  return {
+    privacyLevel: privacy,
+    allowComment: !!o.allowComment,
+    allowDuet: !!o.allowDuet,
+    allowStitch: !!o.allowStitch,
+    commercial: !!o.commercial,
+    brandOrganic: o.commercial ? brandOrganic : false,
+    brandContent: o.commercial ? brandContent : false,
+    consent: o.consent === true,
+  };
+}
+
+async function uploadVideo({ accessToken, filePath, title, options }) {
   const stat = fs.statSync(filePath);
 
   // 1) Initialiser l'upload : on déclare la taille du fichier, TikTok renvoie
@@ -70,8 +120,14 @@ async function uploadVideo({ accessToken, filePath, title }) {
       POST_INIT_URL,
       {
         post_info: {
-          title,
-          privacy_level: 'SELF_ONLY', // passe à "PUBLIC_TO_EVERYONE" une fois l'app validée
+          title: String(title || '').slice(0, 2200),
+          // Choisi explicitement par l'utilisateur (aucune valeur par défaut). Repli privé par sécurité.
+          privacy_level: options?.privacyLevel || 'SELF_ONLY',
+          disable_comment: !options?.allowComment,
+          disable_duet: !options?.allowDuet,
+          disable_stitch: !options?.allowStitch,
+          brand_content_toggle: !!options?.brandContent,
+          brand_organic_toggle: !!options?.brandOrganic,
         },
         source_info: {
           source: 'FILE_UPLOAD',
@@ -142,4 +198,4 @@ async function refreshAccessToken(refreshToken) {
   return res.data; // { access_token, refresh_token, expires_in, ... }
 }
 
-module.exports = { getAuthUrl, exchangeCodeForTokens, getUserInfo, uploadVideo, getPublishStatus, refreshAccessToken };
+module.exports = { getAuthUrl, exchangeCodeForTokens, getUserInfo, uploadVideo, getPublishStatus, refreshAccessToken, queryCreatorInfo, sanitizePostOptions, PRIVACY_LEVELS };

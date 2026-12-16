@@ -243,6 +243,24 @@ router.get('/auth/tiktok/callback', async (req, res) => {
 
 /* ------------------------------- COMMUN ------------------------------- */
 
+// Infos du créateur TikTok (pseudo, options de confidentialité, interactions autorisées…)
+// exigées par TikTok pour afficher la page « Publier sur TikTok ».
+router.get('/accounts/:id/tiktok-creator-info', requireAuth, async (req, res) => {
+  try {
+    const account = await prisma.socialAccount.findFirst({
+      where: { id: req.params.id, userId: req.userId, provider: 'tiktok' },
+    });
+    if (!account) return res.status(404).json({ error: 'Compte TikTok introuvable.' });
+    const { getValidAccessToken } = require('../services/tiktokAccess');
+    const accessToken = await getValidAccessToken(account);
+    const info = await tiktokService.queryCreatorInfo(accessToken);
+    res.json({ info });
+  } catch (e) {
+    console.error('tiktok-creator-info error:', e.message);
+    res.status(502).json({ error: e.message || 'Impossible de contacter TikTok.' });
+  }
+});
+
 router.get('/accounts', requireAuth, async (req, res) => {
   const accounts = await prisma.socialAccount.findMany({
     where: { userId: req.userId },

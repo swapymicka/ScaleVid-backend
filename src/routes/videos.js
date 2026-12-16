@@ -78,7 +78,7 @@ router.get('/videos', requireAuth, async (req, res) => {
 router.post('/shorts/schedule', requireAuth, upload.single('video'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Fichier vidéo manquant.' });
-    const { socialAccountId, scheduledAt, title, hashtags } = req.body;
+    const { socialAccountId, scheduledAt, title, hashtags, tiktokOptions } = req.body;
     if (!socialAccountId || !scheduledAt) {
       return res.status(400).json({ error: 'socialAccountId et scheduledAt sont requis.' });
     }
@@ -96,6 +96,23 @@ router.post('/shorts/schedule', requireAuth, upload.single('video'), async (req,
       }
       console.error('[schedule] Compte introuvable — id:', socialAccountId, 'n\'existe pas en DB');
       return res.status(404).json({ error: 'Compte introuvable.' });
+    }
+
+    // TikTok : réglages et consentement explicites exigés (Content Sharing Guidelines).
+    let postOptions = null;
+    if (account.provider === 'tiktok') {
+      let parsed = null;
+      try { parsed = tiktokOptions ? JSON.parse(tiktokOptions) : null; } catch {}
+      const opts = tiktokService.sanitizePostOptions(parsed);
+      if (!opts.privacyLevel) return res.status(400).json({ error: 'Choisissez la visibilité de la vidéo TikTok.' });
+      if (!opts.consent) return res.status(400).json({ error: "Le consentement à la publication TikTok est requis." });
+      if (opts.commercial && !opts.brandOrganic && !opts.brandContent) {
+        return res.status(400).json({ error: 'Indiquez si le contenu promeut votre marque ou une marque tierce.' });
+      }
+      if (opts.brandContent && opts.privacyLevel === 'SELF_ONLY') {
+        return res.status(400).json({ error: 'Un contenu de marque ne peut pas être privé.' });
+      }
+      postOptions = JSON.stringify(opts);
     }
 
     // Créer un enregistrement Clip directement (sans passer par le pipeline IA)
@@ -118,6 +135,7 @@ router.post('/shorts/schedule', requireAuth, upload.single('video'), async (req,
         socialAccountId: account.id,
         scheduledAt: new Date(scheduledAt),
         status: 'scheduled',
+        options: postOptions,
       },
     });
 
@@ -198,6 +216,28 @@ router.post('/clips/:id/schedule', requireAuth, async (req, res) => {
 
 // Publication immédiate / déclenchée par le cron de planification (voir worker.js)
 // pour un post programmé dont l'heure est atteinte.
+// Suit l'état de traitement chez TikTok (en arrière-plan) : marque la publication
+// en échec si TikTok la rejette ensuite.
+function pollTikTokStatus(postId, accessToken, publishId, attempt = 0) {
+  if (attempt >= 12) return;
+  setTimeout(async () => {
+    try {
+      const st = await tiktokService.getPublishStatus(accessToken, publishId);
+      console.log('[TikTok] statut publication', publishId, '→', st?.status);
+      if (st?.status === 'FAILED') {
+        await prisma.scheduledPost.update({
+          where: { id: postId },
+          data: { status: 'failed', error: 'TikTok a refusé la vidéo : ' + (st.fail_reason || 'raison inconnue') },
+        });
+      } else if (st?.status !== 'PUBLISH_COMPLETE') {
+        pollTikTokStatus(postId, accessToken, publishId, attempt + 1);
+      }
+    } catch (e) {
+      console.warn('[TikTok] suivi statut impossible:', e.message);
+    }
+  }, attempt === 0 ? 5000 : 10000);
+}
+
 async function publishScheduledPost(postId) {
   const post = await prisma.scheduledPost.findUnique({
     where: { id: postId },
@@ -232,34 +272,22 @@ async function publishScheduledPost(postId) {
       });
       console.log('[Publish] Upload réussi, videoId YouTube:', result.platformPostId);
     } else if (post.socialAccount.provider === 'tiktok') {
-      console.log('[Publish] Début upload TikTok (mode sandbox = brouillon), fichier:', post.clip.outputPath);
-      // Rafraîchir le token TikTok si un refresh_token est disponible
-      let tiktokAccessToken = accessToken;
-      if (refreshToken) {
-        try {
-          console.log('[Publish] Rafraîchissement du token TikTok...');
-          const refreshed = await tiktokService.refreshAccessToken(refreshToken);
-          tiktokAccessToken = refreshed.access_token;
-          // Mettre à jour le token en base
-          const tokenCryptoModule = require('../services/tokenCrypto');
-          await prisma.socialAccount.update({
-            where: { id: post.socialAccountId },
-            data: {
-              accessToken: tokenCryptoModule.encrypt(refreshed.access_token),
-              refreshToken: refreshed.refresh_token ? tokenCryptoModule.encrypt(refreshed.refresh_token) : undefined,
-              tokenExpiresAt: refreshed.expires_in ? new Date(Date.now() + refreshed.expires_in * 1000) : undefined,
-            },
-          });
-          console.log('[Publish] Token TikTok rafraîchi avec succès.');
-        } catch (refreshErr) {
-          console.warn('[Publish] Impossible de rafraîchir le token TikTok:', refreshErr.message, '— tentative avec le token actuel.');
-        }
+      console.log('[Publish] Début upload TikTok, fichier:', post.clip.outputPath);
+      const { getValidAccessToken } = require('../services/tiktokAccess');
+      const tiktokAccessToken = await getValidAccessToken(post.socialAccount);
+      let tiktokOpts = null;
+      try { tiktokOpts = post.options ? JSON.parse(post.options) : null; } catch {}
+      if (!tiktokOpts || !tiktokOpts.consent) {
+        throw new Error("Réglages TikTok manquants : reprogrammez cette publication depuis ScaleVid.");
       }
+      const tiktokTitle = [post.clip.title, post.clip.caption].filter(Boolean).join(' ').trim();
       result = await tiktokService.uploadVideo({
         accessToken: tiktokAccessToken,
         filePath: post.clip.outputPath,
-        title: post.clip.title,
+        title: tiktokTitle,
+        options: tiktokOpts,
       });
+      pollTikTokStatus(postId, tiktokAccessToken, result.platformPostId);
       console.log('[Publish] Upload TikTok réussi, publish_id:', result.platformPostId);
     } else {
       throw new Error('Plateforme inconnue : ' + post.socialAccount.provider);
